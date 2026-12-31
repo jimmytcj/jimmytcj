@@ -613,8 +613,11 @@
                 <!-- 帳號與記帳資料雲端同步開關與手動操作按鈕 -->
                 <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2.5">
                     <label class="flex items-center justify-between cursor-pointer">
-                        <span id="driveSyncAccountsLabel" class="text-xs sm:text-sm font-bold text-emerald-900">自動將所有帳號與記帳紀錄同步至 Drive</span>
-                        <input type="checkbox" id="driveSyncAccountsToggle" checked class="w-5 h-5 accent-emerald-600 rounded">
+                        <div>
+                            <span id="driveSyncAccountsLabel" class="block text-xs sm:text-sm font-bold text-emerald-900">自動將所有帳號與記帳紀錄同步至 Drive</span>
+                            <span id="driveSyncAccountsHint" class="block text-[11px] text-emerald-700/80 mt-0.5">關閉後僅儲存在本地，需要時再手動點擊下方備份/還原即可</span>
+                        </div>
+                        <input type="checkbox" id="driveSyncAccountsToggle" class="w-5 h-5 accent-emerald-600 rounded flex-shrink-0 ml-2">
                     </label>
                     <div class="flex space-x-2">
                         <button type="button" id="driveBackupNowBtn"
@@ -772,6 +775,8 @@
                 toastDriveRestoreSuccess: '☁️ 已從 Google Drive 成功還原帳號與記帳紀錄！',
                 toastDriveRestoreEmpty: 'Google Drive 資料夾內尚未找到帳號備份檔案',
                 toastDriveRestoreFailed: '從 Google Drive 還原資料失敗',
+                driveSyncAccountsHint: '關閉後僅儲存在本地，需要時再手動點擊下方備份/還原即可',
+                toastDriveAutoSyncOff: '已關閉自動同步，資料將僅儲存在本機（可隨時手動備份）',
                 categories: {
                     food: '餐飲美食',
                     transport: '交通通勤',
@@ -897,6 +902,8 @@
                 toastDriveRestoreSuccess: '☁️ Restored accounts & records from Google Drive!',
                 toastDriveRestoreEmpty: 'No account backup file found in Google Drive folder',
                 toastDriveRestoreFailed: 'Failed to restore data from Google Drive',
+                driveSyncAccountsHint: 'When off, data stays local only; use manual backup/restore anytime',
+                toastDriveAutoSyncOff: 'Auto-sync disabled. Data is saved locally only.',
                 categories: {
                     food: 'Food & Dining',
                     transport: 'Transport',
@@ -1022,6 +1029,8 @@
                 toastDriveRestoreSuccess: '☁️ Berjaya memulihkan akaun & rekod dari Google Drive!',
                 toastDriveRestoreEmpty: 'Tiada fail sandaran akaun ditemui di Google Drive',
                 toastDriveRestoreFailed: 'Gagal memulihkan data dari Google Drive',
+                driveSyncAccountsHint: 'Jika dimatikan, data disimpan secara tempatan sahaja; sandar secara manual bila perlu',
+                toastDriveAutoSyncOff: 'Segerak automatik dimatikan. Data disimpan secara tempatan sahaja.',
                 categories: {
                     food: 'Makanan',
                     transport: 'Pengangkutan',
@@ -1081,7 +1090,8 @@
             clientId: CLIENT_ID,
             folderName: '智慧記帳本_發票備份',
             autoUpload: true,
-            syncAccounts: true
+            syncAccounts: false,
+            wasConnected: false
         };
         let driveAccessToken = null;
         let driveTokenExpiresAt = 0;
@@ -1282,6 +1292,7 @@
         const ACTIVE_ACCOUNT_KEY = 'smart_expense_active_account_v2';
         const CUSTOM_CATEGORIES_KEY = 'smart_expense_custom_categories_v1';
         const DRIVE_CONFIG_STORAGE_KEY = 'smart_expense_drive_config_v1';
+        const DRIVE_TOKEN_STORAGE_KEY = 'smart_expense_drive_token_v1';
         function getActiveAccount() {
             return accounts.find(acc => acc.id === activeAccountId) || accounts[0];
         }
@@ -1319,6 +1330,18 @@
                 }
                 if (!driveConfig.clientId && CLIENT_ID) {
                     driveConfig.clientId = CLIENT_ID;
+                }
+
+                // 恢復尚未過期的 Google Drive 授權 Token，避免重新整理頁面就要求重新授權
+                const savedDriveToken = localStorage.getItem(DRIVE_TOKEN_STORAGE_KEY);
+                if (savedDriveToken) {
+                    const parsedToken = JSON.parse(savedDriveToken);
+                    if (parsedToken && parsedToken.accessToken && parsedToken.expiresAt && Date.now() < parsedToken.expiresAt) {
+                        driveAccessToken = parsedToken.accessToken;
+                        driveTokenExpiresAt = parsedToken.expiresAt;
+                    } else {
+                        localStorage.removeItem(DRIVE_TOKEN_STORAGE_KEY);
+                    }
                 }
 
                 const savedAccounts = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
@@ -1392,7 +1415,7 @@
                 localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(customCategories));
                 localStorage.setItem(DRIVE_CONFIG_STORAGE_KEY, JSON.stringify(driveConfig));
 
-                if (!skipCloudSync && driveConfig.syncAccounts !== false && isDriveConnected()) {
+                if (!skipCloudSync && driveConfig.syncAccounts === true && isDriveConnected()) {
                     scheduleAccountsCloudSync();
                 }
             } catch (e) {
@@ -1503,6 +1526,7 @@
             document.getElementById('driveFolderNameLabel').textContent = t('driveFolderNameLabel');
             document.getElementById('driveAutoUploadLabel').textContent = t('driveAutoUploadLabel');
             document.getElementById('driveSyncAccountsLabel').textContent = t('driveSyncAccountsLabel');
+            document.getElementById('driveSyncAccountsHint').textContent = t('driveSyncAccountsHint');
             document.getElementById('driveBackupNowBtnText').textContent = t('driveBackupNowBtn');
             document.getElementById('driveRestoreNowBtnText').textContent = t('driveRestoreNowBtn');
             document.getElementById('driveConnectBtnText').textContent = t('driveConnectBtn');
@@ -2354,7 +2378,7 @@
             googleClientIdInput.value = driveConfig.clientId || '';
             driveFolderNameInput.value = driveConfig.folderName || '智慧記帳本_發票備份';
             driveAutoUploadToggle.checked = driveConfig.autoUpload !== false;
-            driveSyncAccountsToggle.checked = driveConfig.syncAccounts !== false;
+            driveSyncAccountsToggle.checked = driveConfig.syncAccounts === true;
             updateDriveStatusUI();
 
             driveModal.classList.remove('hidden');
@@ -2386,8 +2410,16 @@
         driveSyncAccountsToggle.addEventListener('change', () => {
             driveConfig.syncAccounts = driveSyncAccountsToggle.checked;
             saveData(true);
-            if (driveConfig.syncAccounts && isDriveConnected()) {
-                syncAccountsToGoogleDrive(true);
+            if (driveConfig.syncAccounts) {
+                if (isDriveConnected()) {
+                    syncAccountsToGoogleDrive(true);
+                }
+            } else {
+                if (driveSyncDebounceTimer) {
+                    clearTimeout(driveSyncDebounceTimer);
+                    driveSyncDebounceTimer = null;
+                }
+                showToast(t('toastDriveAutoSyncOff'), 'ℹ️');
             }
         });
 
@@ -2417,9 +2449,60 @@
             driveTokenExpiresAt = 0;
             cachedDriveFolderId = null;
             cachedAccountsBackupFileId = null;
+            driveConfig.wasConnected = false;
+            localStorage.removeItem(DRIVE_TOKEN_STORAGE_KEY);
+            saveData(true);
             updateDriveStatusUI();
             showToast(t('toastDriveDisconnected'), '🔌');
         });
+
+        function initAndRequestDriveToken(promptMode = 'consent', isSilent = false) {
+            const clientId = (driveConfig.clientId || CLIENT_ID || '').trim();
+            if (!clientId) {
+                if (!isSilent) {
+                    showToast(t('toastDriveMissingClientId'), '⚠️');
+                    googleClientIdInput.focus();
+                }
+                return;
+            }
+            if (!window.google?.accounts?.oauth2) {
+                if (!isSilent) showToast(t('toastDriveSdkLoading'), '⏳');
+                return;
+            }
+
+            driveTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: 'https://www.googleapis.com/auth/drive.file',
+                callback: async (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        driveAccessToken = tokenResponse.access_token;
+                        const expiresInSec = Number(tokenResponse.expires_in) || 3500;
+                        driveTokenExpiresAt = Date.now() + (expiresInSec - 60) * 1000;
+                        driveConfig.wasConnected = true;
+                        localStorage.setItem(DRIVE_TOKEN_STORAGE_KEY, JSON.stringify({
+                            accessToken: driveAccessToken,
+                            expiresAt: driveTokenExpiresAt
+                        }));
+                        saveData(true);
+                        updateDriveStatusUI();
+
+                        if (!isSilent) {
+                            showToast(t('toastDriveConnected'), '☁️');
+                        }
+                        if (driveConfig.syncAccounts === true) {
+                            const existingBackupId = await findAccountsBackupFileId();
+                            if (existingBackupId) {
+                                await restoreAccountsFromGoogleDrive();
+                            } else {
+                                await syncAccountsToGoogleDrive(false);
+                            }
+                        }
+                    }
+                }
+            });
+
+            driveTokenClient.requestAccessToken({ prompt: promptMode });
+        }
 
         driveConnectBtn.addEventListener('click', () => {
             const clientId = googleClientIdInput.value.trim();
@@ -2442,35 +2525,9 @@
             driveConfig.syncAccounts = driveSyncAccountsToggle.checked;
             saveData(true);
 
-            if (!window.google?.accounts?.oauth2) {
-                showToast(t('toastDriveSdkLoading'), '⏳');
-                return;
-            }
-
-            driveTokenClient = google.accounts.oauth2.initTokenClient({
-                client_id: clientId,
-                scope: 'https://www.googleapis.com/auth/drive.file',
-                callback: async (tokenResponse) => {
-                    if (tokenResponse && tokenResponse.access_token) {
-                        driveAccessToken = tokenResponse.access_token;
-                        const expiresInSec = Number(tokenResponse.expires_in) || 3500;
-                        driveTokenExpiresAt = Date.now() + (expiresInSec - 60) * 1000;
-                        updateDriveStatusUI();
-                        showToast(t('toastDriveConnected'), '☁️');
-                        if (driveConfig.syncAccounts !== false) {
-                            // 連線成功時優先檢查 Google Drive 上是否已有 smart_expense_backup.json
-                            const existingBackupId = await findAccountsBackupFileId();
-                            if (existingBackupId) {
-                                await restoreAccountsFromGoogleDrive();
-                            } else {
-                                await syncAccountsToGoogleDrive(false);
-                            }
-                        }
-                    }
-                }
-            });
-
-            driveTokenClient.requestAccessToken({ prompt: 'consent' });
+            // 若已經有授權過，改用 '' 避免每次都強制跳出重新同意授權畫面
+            const promptType = driveConfig.wasConnected ? '' : 'consent';
+            initAndRequestDriveToken(promptType, false);
         });
 
         // 在 Google Drive 中尋找或建立指定的儲存資料夾
@@ -3398,6 +3455,15 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
             renderCategoryButtons();
             updateChart();
             renderTransactionList();
+
+            // 若先前已授權過且本地 Token 過期，只有在開啟自動同步時才於背景靜默續期，不會主動彈窗打擾
+            if (driveConfig.wasConnected && !isDriveConnected() && driveConfig.syncAccounts === true) {
+                setTimeout(() => {
+                    if (window.google?.accounts?.oauth2) {
+                        initAndRequestDriveToken('none', true);
+                    }
+                }, 1200);
+            }
         });
     </script>
 </body>
