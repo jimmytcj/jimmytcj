@@ -1409,6 +1409,13 @@
             }
         }
 
+        function clearDriveAuthToken() {
+            driveAccessToken = null;
+            driveTokenExpiresAt = 0;
+            saveDriveConfig();
+            updateDriveStatusUI();
+        }
+
         function isGoogleDriveConnected() {
             return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt);
         }
@@ -1526,6 +1533,11 @@
                     const checkRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFolderId}?fields=id,trashed`, {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
+                    if (checkRes.status === 401) {
+                        const authErr = new Error('UNAUTHORIZED');
+                        authErr.status = 401;
+                        throw authErr;
+                    }
                     if (checkRes.ok) {
                         const info = await checkRes.json();
                         if (info && !info.trashed) {
@@ -1533,15 +1545,20 @@
                         }
                     }
                 } catch (e) {
-                    // 重新搜尋或建立資料夾
+                    if (e && e.status === 401) throw e;
                 }
             }
 
             const escapedName = driveFolderName.replace(/'/g, "\\'");
             const q = encodeURIComponent(`name='${escapedName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id,name)`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
+            if (searchRes.status === 401) {
+                const authErr = new Error('UNAUTHORIZED');
+                authErr.status = 401;
+                throw authErr;
+            }
             if (!searchRes.ok) throw new Error('搜尋 Google Drive 資料夾失敗');
             const searchData = await searchRes.json();
 
@@ -1562,6 +1579,11 @@
                     mimeType: 'application/vnd.google-apps.folder'
                 })
             });
+            if (createRes.status === 401) {
+                const authErr = new Error('UNAUTHORIZED');
+                authErr.status = 401;
+                throw authErr;
+            }
             if (!createRes.ok) throw new Error('建立 Google Drive 資料夾失敗');
             const created = await createRes.json();
             driveFolderId = created.id;
@@ -1600,6 +1622,10 @@
                     body: form
                 });
 
+                if (uploadRes.status === 401) {
+                    clearDriveAuthToken();
+                    throw new Error('Google Drive token expired');
+                }
                 if (!uploadRes.ok) {
                     throw new Error(`Upload failed: ${uploadRes.status}`);
                 }
@@ -1637,14 +1663,8 @@
             if (!token) return;
 
             try {
-                const q = encodeURIComponent(`(name='${DRIVE_BACKUP_FILENAME}' or name='${LEGACY_DRIVE_BACKUP_FILENAME}') and trashed=false`);
-                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!searchRes.ok) return;
-                const searchData = await searchRes.json();
-
-                if (searchData.files && searchData.files.length > 0) {
+                const existingFile = await findCloudBackupFile(token);
+                if (existingFile) {
                     await restoreAccountsFromGoogleDrive(true);
                 } else if (forceInitialSync || driveSyncAccountsEnabled) {
                     await syncAccountsToGoogleDrive(true);
@@ -1656,10 +1676,15 @@
 
         async function findCloudBackupFile(token) {
             const q = encodeURIComponent(`(name='${DRIVE_BACKUP_FILENAME}' or name='${LEGACY_DRIVE_BACKUP_FILENAME}') and trashed=false`);
-            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`, {
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&orderBy=modifiedTime desc&pageSize=10&fields=files(id,name,modifiedTime)`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            if (!searchRes.ok) throw new Error('搜尋雲端備份檔失敗');
+            if (searchRes.status === 401) {
+                const authErr = new Error('UNAUTHORIZED');
+                authErr.status = 401;
+                throw authErr;
+            }
+            if (!searchRes.ok) throw new Error(`搜尋雲端備份檔失敗 (${searchRes.status})`);
             const searchData = await searchRes.json();
             if (searchData.files && searchData.files.length > 0) {
                 return searchData.files[0];
@@ -1667,12 +1692,12 @@
             return null;
         }
 
-        async function syncAccountsToGoogleDrive(silent = false) {
+        async function syncAccountsToGoogleDrive(silent = false, allowReauth = true) {
             const token = await ensureValidDriveToken();
             if (!token) {
-                if (!silent) {
+                if (!silent && allowReauth) {
                     requestGoogleDriveAuth(false, async () => {
-                        await syncAccountsToGoogleDrive(false);
+                        await syncAccountsToGoogleDrive(false, false);
                     });
                 }
                 return false;
@@ -1713,6 +1738,11 @@
                     });
                 }
 
+                if (res.status === 401) {
+                    const authErr = new Error('UNAUTHORIZED');
+                    authErr.status = 401;
+                    throw authErr;
+                }
                 if (!res.ok) throw new Error(`Sync accounts failed: ${res.status}`);
 
                 const now = new Date();
@@ -1725,6 +1755,15 @@
                 }
                 return true;
             } catch (err) {
+                if (err && err.status === 401) {
+                    clearDriveAuthToken();
+                    if (!silent && allowReauth) {
+                        requestGoogleDriveAuth(false, async () => {
+                            await syncAccountsToGoogleDrive(false, false);
+                        });
+                        return false;
+                    }
+                }
                 console.error('同步帳號資料至 Google Drive 失敗:', err);
                 if (!silent) {
                     showToast(t('toastDriveUploadFailed'), '⚠️');
@@ -1733,12 +1772,12 @@
             }
         }
 
-        async function restoreAccountsFromGoogleDrive(silent = false) {
+        async function restoreAccountsFromGoogleDrive(silent = false, allowReauth = true) {
             const token = await ensureValidDriveToken();
             if (!token) {
-                if (!silent) {
+                if (!silent && allowReauth) {
                     requestGoogleDriveAuth(false, async () => {
-                        await restoreAccountsFromGoogleDrive(false);
+                        await restoreAccountsFromGoogleDrive(false, false);
                     });
                 }
                 return false;
@@ -1758,10 +1797,16 @@
                 const downloadRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (!downloadRes.ok) throw new Error('下載雲端備份檔失敗');
+                if (downloadRes.status === 401) {
+                    const authErr = new Error('UNAUTHORIZED');
+                    authErr.status = 401;
+                    throw authErr;
+                }
+                if (!downloadRes.ok) throw new Error(`下載雲端備份檔失敗 (${downloadRes.status})`);
 
                 const backupData = await downloadRes.json();
                 if (backupData && Array.isArray(backupData.accounts) && backupData.accounts.length > 0) {
+                    clearTimeout(driveSyncDebounceTimer);
                     accounts = backupData.accounts;
                     if (Array.isArray(backupData.customCategories)) {
                         customCategories = backupData.customCategories;
@@ -1793,12 +1838,26 @@
                     updateUI();
 
                     if (!silent) {
+                        closeDriveModal();
                         showToast(t('toastDriveAccountRestoreSuccess'), '☁️');
                     }
                     return true;
+                } else {
+                    if (!silent) {
+                        showToast(t('toastDriveNoBackupFound'), 'ℹ️');
+                    }
+                    return false;
                 }
-                return false;
             } catch (err) {
+                if (err && err.status === 401) {
+                    clearDriveAuthToken();
+                    if (!silent && allowReauth) {
+                        requestGoogleDriveAuth(false, async () => {
+                            await restoreAccountsFromGoogleDrive(false, false);
+                        });
+                        return false;
+                    }
+                }
                 console.error('從 Google Drive 還原帳號資料失敗:', err);
                 if (!silent) {
                     showToast(t('toastDriveUploadFailed'), '⚠️');
@@ -3191,10 +3250,7 @@
         driveBackupNowBtn.addEventListener('click', () => syncAccountsToGoogleDrive(false));
         driveRestoreNowBtn.addEventListener('click', () => restoreAccountsFromGoogleDrive(false));
         driveDisconnectBtn.addEventListener('click', () => {
-            driveAccessToken = null;
-            driveTokenExpiresAt = 0;
-            saveDriveConfig();
-            updateDriveStatusUI();
+            clearDriveAuthToken();
             showToast(t('toastDriveDisconnected'), '🔌');
         });
         driveModal.addEventListener('click', (e) => {
