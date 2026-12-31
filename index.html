@@ -71,7 +71,7 @@
                     <!-- Google Drive 雲端儲存設定按鈕 -->
                     <button id="driveSettingsBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
                         <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
-                        <span>Drive</span>
+                        <span>Drive / AI</span>
                     </button>
                     <button id="setBudgetBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
                         <span>🎯</span>
@@ -408,6 +408,12 @@
                         class="w-full px-3.5 py-2 text-xs text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition font-mono">
                     <p id="driveClientIdHint" class="text-[11px] text-gray-400 mt-1 leading-relaxed">需在 Google Cloud Console 啟用 Drive API 並建立「網頁應用程式」OAuth 憑證（將目前網址加入已授權的 JavaScript 來源）。</p>
                 </div>
+                <div class="pt-2 border-t border-gray-100">
+                    <label for="geminiApiKeyInput" id="geminiApiKeyLabel" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Gemini API Key（AI 辨識發票用）</label>
+                    <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy...（部署至 GitHub Pages 時必填）"
+                        class="w-full px-3.5 py-2 text-xs text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition font-mono">
+                    <p id="geminiApiKeyHint" class="text-[11px] text-gray-400 mt-1 leading-relaxed">可至 Google AI Studio (aistudio.google.com) 免費取得 API Key，儲存在本機瀏覽器中。</p>
+                </div>
             </div>
 
             <div class="flex gap-2.5">
@@ -627,6 +633,9 @@
                 toastAdded: '已新增 {0} RM {1}',
                 toastReceiptSuccess: 'AI 辨識成功！已自動記帳：{0} RM {1}',
                 toastReceiptError: '無法辨識發票內容，請確認檔案清晰或手動輸入',
+                toastMissingGeminiKey: '請先在右上角「Drive / AI」填入您的 Gemini API Key 以啟用發票辨識',
+                geminiApiKeyLabel: 'Gemini API Key（AI 辨識發票用）',
+                geminiApiKeyHint: '可至 Google AI Studio (aistudio.google.com) 免費取得 API Key，儲存在本機瀏覽器中。',
                 receiptModalTitle: '發票相片',
                 pdfModalTitle: 'PDF 電子發票',
                 viewPhotoBadge: '查看相片',
@@ -761,6 +770,9 @@
                 toastAdded: 'Added {0} RM {1}',
                 toastReceiptSuccess: 'AI Scanned! Added {0} RM {1}',
                 toastReceiptError: 'Could not read receipt. Please try a clearer file or enter manually.',
+                toastMissingGeminiKey: 'Please enter your Gemini API Key in "Drive / AI" settings first',
+                geminiApiKeyLabel: 'Gemini API Key (For AI Receipt Scan)',
+                geminiApiKeyHint: 'Get a free API Key from Google AI Studio (aistudio.google.com). Stored locally in your browser.',
                 receiptModalTitle: 'Receipt Photo',
                 pdfModalTitle: 'PDF E-Receipt',
                 viewPhotoBadge: 'Photo',
@@ -895,6 +907,9 @@
                 toastAdded: 'Ditambah {0} RM {1}',
                 toastReceiptSuccess: 'AI Berjaya! Direkod: {0} RM {1}',
                 toastReceiptError: 'Gagal membaca resit. Sila cuba fail lebih jelas atau isi secara manual.',
+                toastMissingGeminiKey: 'Sila masukkan Gemini API Key di tetapan "Drive / AI" dahulu',
+                geminiApiKeyLabel: 'Gemini API Key (Untuk Imbasan Resit AI)',
+                geminiApiKeyHint: 'Dapatkan API Key percuma dari Google AI Studio (aistudio.google.com). Disimpan secara tempatan.',
                 receiptModalTitle: 'Gambar Resit',
                 pdfModalTitle: 'E-Resit PDF',
                 viewPhotoBadge: 'Gambar',
@@ -997,6 +1012,7 @@
         const DRIVE_BACKUP_FILENAME = 'smart_expense_backup.json';
         const LEGACY_DRIVE_BACKUP_FILENAME = 'expense_tracker_accounts_backup.json';
         let googleClientId = CLIENT_ID;
+        let geminiApiKey = '';
         let driveFolderName = '智慧記帳本_發票備份';
         let driveAccessToken = null;
         let driveTokenExpiresAt = 0;
@@ -1013,8 +1029,7 @@
         const STORAGE_KEY_BUDGET = 'smart_expense_tracker_monthly_budget_v1';
         const STORAGE_KEY_LANG = 'smart_expense_tracker_lang_v1';
         const STORAGE_KEY_DRIVE_CFG = 'smart_expense_tracker_drive_cfg_v1';
-
-        // DOM 元素參照
+        const STORAGE_KEY_GEMINI_KEY = 'smart_expense_tracker_gemini_key_v1';
         const headerBanner = document.getElementById('headerBanner');
         const langBtns = document.querySelectorAll('.lang-btn');
         const periodBtns = document.querySelectorAll('.period-btn');
@@ -1122,6 +1137,7 @@
         const driveRestoreNowBtn = document.getElementById('driveRestoreNowBtn');
         const driveFolderNameInput = document.getElementById('driveFolderNameInput');
         const googleClientIdInput = document.getElementById('googleClientIdInput');
+        const geminiApiKeyInput = document.getElementById('geminiApiKeyInput');
 
         // ==========================================
         // 2. 輔助函式 (多語系查詢、日期、金額格式化)
@@ -1371,6 +1387,10 @@
         // ==========================================
         function loadDriveConfig() {
             try {
+                const savedGeminiKey = localStorage.getItem(STORAGE_KEY_GEMINI_KEY);
+                if (savedGeminiKey) {
+                    geminiApiKey = savedGeminiKey.trim();
+                }
                 const raw = localStorage.getItem(STORAGE_KEY_DRIVE_CFG);
                 if (raw) {
                     const cfg = JSON.parse(raw);
@@ -1388,6 +1408,7 @@
                 console.warn('讀取 Drive 設定失敗:', e);
             }
             if (googleClientIdInput) googleClientIdInput.value = googleClientId;
+            if (geminiApiKeyInput) geminiApiKeyInput.value = geminiApiKey;
             if (driveFolderNameInput) driveFolderNameInput.value = driveFolderName;
             if (driveSyncAccountsCheckbox) driveSyncAccountsCheckbox.checked = driveSyncAccountsEnabled;
             updateDriveStatusUI();
@@ -1395,6 +1416,10 @@
 
         function saveDriveConfig() {
             try {
+                if (geminiApiKeyInput) {
+                    geminiApiKey = geminiApiKeyInput.value.trim();
+                }
+                localStorage.setItem(STORAGE_KEY_GEMINI_KEY, geminiApiKey);
                 localStorage.setItem(STORAGE_KEY_DRIVE_CFG, JSON.stringify({
                     clientId: googleClientId,
                     folderName: driveFolderName,
@@ -1447,6 +1472,7 @@
 
         function openDriveModal() {
             googleClientIdInput.value = googleClientId;
+            if (geminiApiKeyInput) geminiApiKeyInput.value = geminiApiKey;
             driveFolderNameInput.value = driveFolderName;
             driveSyncAccountsCheckbox.checked = driveSyncAccountsEnabled;
             updateDriveStatusUI();
@@ -1458,6 +1484,7 @@
         }
 
         function closeDriveModal() {
+            saveDriveConfig();
             driveModal.classList.add('opacity-0');
             driveModalContent.classList.add('scale-95');
             setTimeout(() => {
@@ -2178,6 +2205,8 @@
             document.getElementById('driveFolderLabel').textContent = t('driveFolderLabel');
             document.getElementById('driveClientIdLabel').textContent = t('driveClientIdLabel');
             document.getElementById('driveClientIdHint').textContent = t('driveClientIdHint');
+            document.getElementById('geminiApiKeyLabel').textContent = t('geminiApiKeyLabel');
+            document.getElementById('geminiApiKeyHint').textContent = t('geminiApiKeyHint');
             driveCancelBtn.textContent = t('closeBtn');
             driveConnectBtn.textContent = t('driveConnectBtn');
             document.getElementById('receiptDriveOpenText').textContent = t('driveOpenOriginalBtn');
@@ -2550,7 +2579,18 @@
                     : '';
                 const promptText = `Analyze this receipt or invoice (image or PDF) and extract the final total amount paid (in MYR / RM), the merchant/company name, the transaction date (YYYY-MM-DD), and classify it into one of these exact category IDs: "food", "transport", "shopping", "entertainment", "housing", "other"${customCatDescriptions}. Also provide a short item summary in ${langHint} (max 25 chars).`;
 
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${GEMINI_API_KEY}`;
+                const activeApiKey = (geminiApiKey || GEMINI_API_KEY || '').trim();
+                const isExternalHost = !window.location.hostname.includes('googleusercontent.com') && !window.location.hostname.includes('google.com');
+                if (!activeApiKey && isExternalHost) {
+                    showToast(t('toastMissingGeminiKey'), '🔑');
+                    openDriveModal();
+                    setTimeout(() => {
+                        if (geminiApiKeyInput) geminiApiKeyInput.focus();
+                    }, 150);
+                    return;
+                }
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${activeApiKey}`;
 
                 const response = await fetchWithRetry(apiUrl, {
                     method: 'POST',
