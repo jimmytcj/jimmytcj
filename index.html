@@ -10,6 +10,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- 引入 SheetJS (xlsx) 用於匯出 Excel 檔案 -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- 引入 Google Identity Services 用於 Google Drive OAuth 授權連線 -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- 引入 Google Fonts (Noto Sans TC 與 Inter) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,6 +76,10 @@
                         <button type="button" data-lang="en" class="lang-btn text-xs px-2 py-1 rounded-full font-semibold transition">EN</button>
                         <button type="button" data-lang="ms" class="lang-btn text-xs px-2 py-1 rounded-full font-semibold transition">BM</button>
                     </div>
+                    <button id="googleDriveBtn" class="text-xs bg-white/20 hover:bg-white/30 active:bg-white/40 px-2.5 py-1.5 rounded-full backdrop-blur-sm transition flex items-center space-x-1" title="Google Drive">
+                        <span id="googleDriveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
+                        <span id="googleDriveBtnText">Drive</span>
+                    </button>
                     <button id="editBudgetBtn" class="text-xs bg-white/20 hover:bg-white/30 active:bg-white/40 px-2.5 py-1.5 rounded-full backdrop-blur-sm transition flex items-center space-x-1">
                         <span>🎯</span>
                         <span id="editBudgetBtnText">設定預算</span>
@@ -542,7 +548,97 @@
             </div>
             <div id="receiptPreviewMeta" class="mt-3 flex justify-between items-center text-xs text-gray-500 px-1">
                 <span id="receiptPreviewNote" class="truncate font-medium text-gray-700"></span>
-                <span id="receiptPreviewAmount" class="font-bold text-indigo-600 text-sm flex-shrink-0 ml-2"></span>
+                <div class="flex items-center space-x-2 flex-shrink-0 ml-2">
+                    <a id="receiptPreviewDriveLink" href="#" target="_blank" rel="noopener noreferrer"
+                        class="hidden px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold transition flex items-center space-x-1">
+                        <span>☁️</span>
+                        <span id="receiptPreviewDriveLinkText">Drive 原檔</span>
+                    </a>
+                    <span id="receiptPreviewAmount" class="font-bold text-indigo-600 text-sm"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Drive 設定與連線對話框 -->
+    <div id="driveModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-200 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl transform scale-95 transition-transform duration-200 my-auto" id="driveModalContent">
+            <div class="flex justify-between items-center mb-3">
+                <div class="flex items-center space-x-2">
+                    <span class="text-xl">☁️</span>
+                    <h3 id="driveModalTitle" class="text-lg font-bold text-gray-900">Google Drive 發票雲端備份</h3>
+                </div>
+                <button type="button" id="closeDriveModalBtn" aria-label="Close"
+                    class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center font-bold transition">
+                    ✕
+                </button>
+            </div>
+
+            <p id="driveModalDesc" class="text-xs text-gray-500 mb-4">開啟後，每次拍照或上傳發票／PDF 記帳時，系統會自動將原始檔案上傳至您的 Google Drive 指定資料夾。</p>
+
+            <!-- 連線狀態卡片 -->
+            <div id="driveStatusCard" class="p-3.5 rounded-2xl border border-gray-200 bg-gray-50 mb-4 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <span id="driveCardIcon" class="text-2xl">🔌</span>
+                    <div>
+                        <div id="driveConnectionStateText" class="text-sm font-bold text-gray-800">尚未連線 Google Drive</div>
+                        <div id="driveConnectionSubText" class="text-xs text-gray-500">請輸入 Client ID 並點擊授權連線</div>
+                    </div>
+                </div>
+                <span id="driveConnectedBadge" class="hidden text-[11px] font-bold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full">已連線</span>
+            </div>
+
+            <div class="space-y-3.5">
+                <!-- Google OAuth Client ID -->
+                <div>
+                    <label for="googleClientIdInput" id="driveClientIdLabel" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Google OAuth Client ID</label>
+                    <input type="text" id="googleClientIdInput" placeholder="xxxxxxxxxxxx-xxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+                        class="w-full px-3.5 py-2 text-xs font-mono bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition">
+                    <p id="driveClientIdHint" class="text-[11px] text-gray-400 mt-1">需在 Google Cloud Console 啟用 Drive API 並建立網頁版 OAuth Client ID（權限僅限本程式建立的檔案 drive.file）。</p>
+                </div>
+
+                <!-- 目標資料夾名稱 -->
+                <div>
+                    <label for="driveFolderNameInput" id="driveFolderNameLabel" class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Google Drive 儲存資料夾名稱</label>
+                    <input type="text" id="driveFolderNameInput" maxlength="50" value="智慧記帳本_發票備份"
+                        class="w-full px-3.5 py-2 text-sm font-medium bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition">
+                </div>
+
+                <!-- 自動備份開關 -->
+                <label class="flex items-center justify-between p-3 bg-indigo-50/70 border border-indigo-100 rounded-2xl cursor-pointer">
+                    <span id="driveAutoUploadLabel" class="text-xs sm:text-sm font-bold text-indigo-900">拍照 / 上傳發票時自動儲存至 Drive</span>
+                    <input type="checkbox" id="driveAutoUploadToggle" checked class="w-5 h-5 accent-indigo-600 rounded">
+                </label>
+
+                <!-- 帳號與記帳資料雲端同步開關與手動操作按鈕 -->
+                <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2.5">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span id="driveSyncAccountsLabel" class="text-xs sm:text-sm font-bold text-emerald-900">自動將所有帳號與記帳紀錄同步至 Drive</span>
+                        <input type="checkbox" id="driveSyncAccountsToggle" checked class="w-5 h-5 accent-emerald-600 rounded">
+                    </label>
+                    <div class="flex space-x-2">
+                        <button type="button" id="driveBackupNowBtn"
+                            class="flex-1 py-2 px-3 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-xl transition flex items-center justify-center space-x-1">
+                            <span>⬆️</span>
+                            <span id="driveBackupNowBtnText">立即備份帳號資料</span>
+                        </button>
+                        <button type="button" id="driveRestoreNowBtn"
+                            class="flex-1 py-2 px-3 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 text-xs font-bold rounded-xl transition flex items-center justify-center space-x-1">
+                            <span>⬇️</span>
+                            <span id="driveRestoreNowBtnText">從 Drive 還原資料</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex space-x-2.5 pt-2">
+                    <button type="button" id="driveDisconnectBtn" class="hidden py-2.5 px-4 bg-red-50 hover:bg-red-100 text-red-600 text-xs sm:text-sm font-bold rounded-xl transition">
+                        中斷連線
+                    </button>
+                    <button type="button" id="driveConnectBtn" class="flex-1 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5">
+                        <span>🔗</span>
+                        <span id="driveConnectBtnText">儲存設定並授權連線 Google Drive</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -647,6 +743,35 @@
                 confirmAddCategoryBtn: '確定',
                 toastCategoryAdded: (name) => `已新增類別「${name}」`,
                 toastInvalidCategoryName: '請輸入有效的類別名稱',
+                driveModalTitle: 'Google Drive 發票雲端備份',
+                driveModalDesc: '開啟後，每次拍照或上傳發票／PDF 記帳時，系統會自動將原始檔案上傳至您的 Google Drive 指定資料夾。',
+                driveConnectedState: '已連線至 Google Drive',
+                driveDisconnectedState: '尚未連線 Google Drive',
+                driveDisconnectedSub: '請輸入 Client ID 並點擊授權連線',
+                driveConnectedSub: (folder) => `目標資料夾：/${folder}`,
+                driveConnectedBadge: '已連線',
+                driveClientIdLabel: 'Google OAuth Client ID',
+                driveClientIdHint: '需在 Google Cloud Console 啟用 Drive API 並建立網頁版 OAuth Client ID（權限僅限本程式建立的檔案 drive.file）。',
+                driveFolderNameLabel: 'Google Drive 儲存資料夾名稱',
+                driveAutoUploadLabel: '拍照 / 上傳發票時自動儲存至 Drive',
+                driveConnectBtn: '儲存設定並授權連線 Google Drive',
+                driveDisconnectBtn: '中斷連線',
+                driveOpenFileBtn: 'Drive 原檔',
+                toastDriveMissingClientId: '請先輸入有效的 Google OAuth Client ID',
+                toastDriveSdkLoading: 'Google 登入元件載入中，請稍後再試',
+                toastDriveConnected: '☁️ 已成功連線 Google Drive！',
+                toastDriveDisconnected: '已中斷 Google Drive 連線',
+                toastDriveUploaded: '☁️ 發票已同步備份至 Google Drive',
+                toastDriveUploadFailed: '記帳已儲存，但 Google Drive 上傳失敗（請檢查授權是否過期）',
+                driveSyncAccountsLabel: '自動將所有帳號與記帳紀錄同步至 Drive',
+                driveBackupNowBtn: '立即備份帳號資料',
+                driveRestoreNowBtn: '從 Drive 還原資料',
+                toastDriveNotConnected: '請先連線 Google Drive',
+                toastDriveSyncSuccess: '☁️ 所有帳號與記帳資料已備份至 Google Drive',
+                toastDriveSyncFailed: '帳號資料同步至 Google Drive 失敗',
+                toastDriveRestoreSuccess: '☁️ 已從 Google Drive 成功還原帳號與記帳紀錄！',
+                toastDriveRestoreEmpty: 'Google Drive 資料夾內尚未找到帳號備份檔案',
+                toastDriveRestoreFailed: '從 Google Drive 還原資料失敗',
                 categories: {
                     food: '餐飲美食',
                     transport: '交通通勤',
@@ -743,6 +868,35 @@
                 confirmAddCategoryBtn: 'Add',
                 toastCategoryAdded: (name) => `Added category "${name}"`,
                 toastInvalidCategoryName: 'Please enter a valid category name',
+                driveModalTitle: 'Google Drive Receipt Backup',
+                driveModalDesc: 'When enabled, every scanned/uploaded receipt image or PDF will automatically be saved to your Google Drive folder.',
+                driveConnectedState: 'Connected to Google Drive',
+                driveDisconnectedState: 'Not Connected to Google Drive',
+                driveDisconnectedSub: 'Enter your Client ID and authorize connection',
+                driveConnectedSub: (folder) => `Target folder: /${folder}`,
+                driveConnectedBadge: 'Connected',
+                driveClientIdLabel: 'Google OAuth Client ID',
+                driveClientIdHint: 'Enable Drive API in Google Cloud Console and create a Web OAuth Client ID (uses drive.file scope).',
+                driveFolderNameLabel: 'Google Drive Folder Name',
+                driveAutoUploadLabel: 'Auto-upload scanned receipts & PDFs to Drive',
+                driveConnectBtn: 'Save & Authorize Google Drive',
+                driveDisconnectBtn: 'Disconnect',
+                driveOpenFileBtn: 'Drive File',
+                toastDriveMissingClientId: 'Please enter a valid Google OAuth Client ID first',
+                toastDriveSdkLoading: 'Google Sign-In SDK is loading, please try again',
+                toastDriveConnected: '☁️ Connected to Google Drive!',
+                toastDriveDisconnected: 'Disconnected from Google Drive',
+                toastDriveUploaded: '☁️ Receipt backed up to Google Drive',
+                toastDriveUploadFailed: 'Record saved, but Google Drive upload failed (token may have expired)',
+                driveSyncAccountsLabel: 'Auto-sync all accounts & records to Drive',
+                driveBackupNowBtn: 'Backup Data Now',
+                driveRestoreNowBtn: 'Restore from Drive',
+                toastDriveNotConnected: 'Please connect to Google Drive first',
+                toastDriveSyncSuccess: '☁️ All accounts & records backed up to Google Drive',
+                toastDriveSyncFailed: 'Failed to sync account data to Google Drive',
+                toastDriveRestoreSuccess: '☁️ Restored accounts & records from Google Drive!',
+                toastDriveRestoreEmpty: 'No account backup file found in Google Drive folder',
+                toastDriveRestoreFailed: 'Failed to restore data from Google Drive',
                 categories: {
                     food: 'Food & Dining',
                     transport: 'Transport',
@@ -839,6 +993,35 @@
                 confirmAddCategoryBtn: 'Tambah',
                 toastCategoryAdded: (name) => `Kategori "${name}" ditambah`,
                 toastInvalidCategoryName: 'Sila masukkan nama kategori yang sah',
+                driveModalTitle: 'Sandaran Resit Google Drive',
+                driveModalDesc: 'Apabila diaktifkan, setiap gambar atau PDF resit yang diimbas akan disimpan secara automatik ke folder Google Drive anda.',
+                driveConnectedState: 'Disambungkan ke Google Drive',
+                driveDisconnectedState: 'Belum Disambung ke Google Drive',
+                driveDisconnectedSub: 'Masukkan Client ID dan sahkan sambungan',
+                driveConnectedSub: (folder) => `Folder sasaran: /${folder}`,
+                driveConnectedBadge: 'Bersambung',
+                driveClientIdLabel: 'Google OAuth Client ID',
+                driveClientIdHint: 'Aktifkan Drive API di Google Cloud Console dan cipta Web OAuth Client ID (skop drive.file).',
+                driveFolderNameLabel: 'Nama Folder Google Drive',
+                driveAutoUploadLabel: 'Muat naik resit & PDF ke Drive secara automatik',
+                driveConnectBtn: 'Simpan & Sahkan Google Drive',
+                driveDisconnectBtn: 'Putuskan Sambungan',
+                driveOpenFileBtn: 'Fail Drive',
+                toastDriveMissingClientId: 'Sila masukkan Google OAuth Client ID yang sah',
+                toastDriveSdkLoading: 'SDK Google sedang dimuatkan, sila cuba sebentar lagi',
+                toastDriveConnected: '☁️ Berjaya disambung ke Google Drive!',
+                toastDriveDisconnected: 'Sambungan Google Drive diputuskan',
+                toastDriveUploaded: '☁️ Resit disimpan ke Google Drive',
+                toastDriveUploadFailed: 'Rekod disimpan, tetapi muat naik Google Drive gagal',
+                driveSyncAccountsLabel: 'Segerakkan semua akaun & rekod ke Drive secara automatik',
+                driveBackupNowBtn: 'Sandar Data Sekarang',
+                driveRestoreNowBtn: 'Pulihkan dari Drive',
+                toastDriveNotConnected: 'Sila sambungkan ke Google Drive terlebih dahulu',
+                toastDriveSyncSuccess: '☁️ Semua akaun & rekod disandarkan ke Google Drive',
+                toastDriveSyncFailed: 'Gagal menyegerakkan data akaun ke Google Drive',
+                toastDriveRestoreSuccess: '☁️ Berjaya memulihkan akaun & rekod dari Google Drive!',
+                toastDriveRestoreEmpty: 'Tiada fail sandaran akaun ditemui di Google Drive',
+                toastDriveRestoreFailed: 'Gagal memulihkan data dari Google Drive',
                 categories: {
                     food: 'Makanan',
                     transport: 'Pengangkutan',
@@ -882,19 +1065,38 @@
         let editingCategoryId = 'food';
         let pendingEditReceiptImage = null;
         let pendingEditReceiptPdf = null;
+        let pendingEditDriveUrl = null;
         let accounts = [];
         let activeAccountId = 'acc-default';
         let monthlyBudget = 3000;
         let transactions = [];
         let expenseChartInstance = null;
 
-        // 年 / 月 篩選狀態 (預設為當下年月)
-        const initDate = new Date();
-        let filterMode = 'month'; // 'month' | 'year' | 'all'
-        let selectedYear = initDate.getFullYear();
-        let selectedMonth = initDate.getMonth(); // 0-11
+        // Google Drive 雲端設定與授權狀態
+        // 若您要部署至 https://jimmytcj.github.io，可直接將產生的 OAuth Client ID 貼入下方 CLIENT_ID 常數
+        const CLIENT_ID = '';
+        const ACCOUNTS_BACKUP_FILENAME = 'smart_expense_backup.json';
 
-        // 多語系翻譯查詢輔助函式
+        let driveConfig = {
+            clientId: CLIENT_ID,
+            folderName: '智慧記帳本_發票備份',
+            autoUpload: true,
+            syncAccounts: true
+        };
+        let driveAccessToken = null;
+        let driveTokenExpiresAt = 0;
+        let driveTokenClient = null;
+        let cachedDriveFolderId = null;
+        let cachedDriveFolderName = '';
+        let cachedAccountsBackupFileId = null;
+        let driveSyncDebounceTimer = null;
+
+        // 篩選時間狀態變數 (預設按月檢視當前月份)
+        let filterMode = 'month';
+        let selectedYear = new Date().getFullYear();
+        let selectedMonth = new Date().getMonth();
+
+        // 取得當前語系翻譯字串或執行格式化函式
         function t(key, ...args) {
             const dict = I18N[currentLang] || I18N.zh;
             const entry = dict[key];
@@ -1006,8 +1208,25 @@
         const receiptPreviewImg = document.getElementById('receiptPreviewImg');
         const receiptPreviewPdf = document.getElementById('receiptPreviewPdf');
         const receiptPreviewNote = document.getElementById('receiptPreviewNote');
+        const receiptPreviewDriveLink = document.getElementById('receiptPreviewDriveLink');
+        const receiptPreviewDriveLinkText = document.getElementById('receiptPreviewDriveLinkText');
         const receiptPreviewAmount = document.getElementById('receiptPreviewAmount');
         const closeReceiptPreviewBtn = document.getElementById('closeReceiptPreviewBtn');
+
+        // Google Drive 設定視窗相關 DOM 元素
+        const googleDriveBtn = document.getElementById('googleDriveBtn');
+        const googleDriveStatusDot = document.getElementById('googleDriveStatusDot');
+        const driveModal = document.getElementById('driveModal');
+        const driveModalContent = document.getElementById('driveModalContent');
+        const closeDriveModalBtn = document.getElementById('closeDriveModalBtn');
+        const googleClientIdInput = document.getElementById('googleClientIdInput');
+        const driveFolderNameInput = document.getElementById('driveFolderNameInput');
+        const driveAutoUploadToggle = document.getElementById('driveAutoUploadToggle');
+        const driveSyncAccountsToggle = document.getElementById('driveSyncAccountsToggle');
+        const driveBackupNowBtn = document.getElementById('driveBackupNowBtn');
+        const driveRestoreNowBtn = document.getElementById('driveRestoreNowBtn');
+        const driveConnectBtn = document.getElementById('driveConnectBtn');
+        const driveDisconnectBtn = document.getElementById('driveDisconnectBtn');
 
         // 編輯消費紀錄對話框相關 DOM 元素
         const editTransactionModal = document.getElementById('editTransactionModal');
@@ -1062,7 +1281,7 @@
         const ACCOUNTS_STORAGE_KEY = 'smart_expense_accounts_v2';
         const ACTIVE_ACCOUNT_KEY = 'smart_expense_active_account_v2';
         const CUSTOM_CATEGORIES_KEY = 'smart_expense_custom_categories_v1';
-
+        const DRIVE_CONFIG_STORAGE_KEY = 'smart_expense_drive_config_v1';
         function getActiveAccount() {
             return accounts.find(acc => acc.id === activeAccountId) || accounts[0];
         }
@@ -1089,6 +1308,17 @@
                     if (Array.isArray(parsedCats)) {
                         customCategories = parsedCats;
                     }
+                }
+
+                const savedDriveCfg = localStorage.getItem(DRIVE_CONFIG_STORAGE_KEY);
+                if (savedDriveCfg) {
+                    const parsedDrive = JSON.parse(savedDriveCfg);
+                    if (parsedDrive && typeof parsedDrive === 'object') {
+                        driveConfig = { ...driveConfig, ...parsedDrive };
+                    }
+                }
+                if (!driveConfig.clientId && CLIENT_ID) {
+                    driveConfig.clientId = CLIENT_ID;
                 }
 
                 const savedAccounts = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
@@ -1149,7 +1379,7 @@
             }
         }
 
-        function saveData() {
+        function saveData(skipCloudSync = false) {
             try {
                 const activeAcc = getActiveAccount();
                 if (activeAcc) {
@@ -1160,6 +1390,11 @@
                 localStorage.setItem(ACTIVE_ACCOUNT_KEY, activeAccountId);
                 localStorage.setItem(LANG_STORAGE_KEY, currentLang);
                 localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(customCategories));
+                localStorage.setItem(DRIVE_CONFIG_STORAGE_KEY, JSON.stringify(driveConfig));
+
+                if (!skipCloudSync && driveConfig.syncAccounts !== false && isDriveConnected()) {
+                    scheduleAccountsCloudSync();
+                }
             } catch (e) {
                 console.error('儲存資料失敗:', e);
             }
@@ -1261,15 +1496,27 @@
             saveCustomCategoryBtn.textContent = t('confirmAddCategoryBtn');
             editCustomCategoryNameInput.placeholder = t('customCategoryPlaceholder');
             editSaveCustomCategoryBtn.textContent = t('confirmAddCategoryBtn');
+            document.getElementById('driveModalTitle').textContent = t('driveModalTitle');
+            document.getElementById('driveModalDesc').textContent = t('driveModalDesc');
+            document.getElementById('driveClientIdLabel').textContent = t('driveClientIdLabel');
+            document.getElementById('driveClientIdHint').textContent = t('driveClientIdHint');
+            document.getElementById('driveFolderNameLabel').textContent = t('driveFolderNameLabel');
+            document.getElementById('driveAutoUploadLabel').textContent = t('driveAutoUploadLabel');
+            document.getElementById('driveSyncAccountsLabel').textContent = t('driveSyncAccountsLabel');
+            document.getElementById('driveBackupNowBtnText').textContent = t('driveBackupNowBtn');
+            document.getElementById('driveRestoreNowBtnText').textContent = t('driveRestoreNowBtn');
+            document.getElementById('driveConnectBtnText').textContent = t('driveConnectBtn');
+            driveDisconnectBtn.textContent = t('driveDisconnectBtn');
+            receiptPreviewDriveLinkText.textContent = t('driveOpenFileBtn');
+            updateDriveStatusUI();
 
-            // 更新年/月/全部篩選按鈕文字與選中樣式
+            // 更新時間維度切換按鈕文字與高亮狀態
             document.querySelectorAll('.period-btn').forEach(btn => {
-                const mode = btn.dataset.period;
-                if (mode === 'month') btn.textContent = t('periodMonth');
-                if (mode === 'year') btn.textContent = t('periodYear');
-                if (mode === 'all') btn.textContent = t('periodAll');
+                if (btn.dataset.period === 'month') btn.textContent = t('periodMonth');
+                if (btn.dataset.period === 'year') btn.textContent = t('periodYear');
+                if (btn.dataset.period === 'all') btn.textContent = t('periodAll');
 
-                if (mode === filterMode) {
+                if (btn.dataset.period === filterMode) {
                     btn.className = 'period-btn text-xs px-3 py-1.5 rounded-lg font-bold bg-white text-indigo-600 shadow-sm transition';
                 } else {
                     btn.className = 'period-btn text-xs px-3 py-1.5 rounded-lg font-semibold text-gray-600 hover:text-gray-900 transition';
@@ -1865,22 +2112,23 @@
 
             sortedTransactions.forEach(item => {
                 const category = findCategoryById(item.categoryId);
-                const catName = getCategoryName(category.id);
-                
-                // 格式化時間 (按年或全部檢視時加上年份顯示)
+                const catName = getCategoryName(item.categoryId);
                 const dateObj = new Date(item.date);
-                const yearPrefix = filterMode !== 'month' ? `${dateObj.getFullYear()}/` : '';
-                const formattedDate = `${yearPrefix}${(dateObj.getMonth() + 1).toString().padStart(2, '0')}/${dateObj.getDate().toString().padStart(2, '0')} ${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
+                const formattedDate = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
 
                 const el = document.createElement('div');
-                el.className = 'flex items-center justify-between p-3.5 bg-gray-50 hover:bg-gray-100/80 rounded-2xl transition group';
-                
-                // 若該筆紀錄有拍照上傳發票或 PDF，在最左側顯示可點擊的檢視按鈕
+                el.className = 'flex items-center justify-between p-3 bg-gray-50 hover:bg-gray-100/80 rounded-2xl border border-gray-100 transition group';
+
+                // 若該筆紀錄有拍照上傳發票或 PDF，在最左側顯示可點擊的檢視按鈕（若已備份至 Google Drive 則加上雲端角標）
                 let receiptThumbHTML = '';
+                const driveBadgeHTML = item.driveUrl
+                    ? `<span class="absolute top-0 left-0 bg-blue-600 text-white text-[9px] leading-none px-1 py-0.5 rounded-br-md shadow-xs" title="Google Drive">☁️</span>`
+                    : '';
                 if (item.receiptPdf) {
                     receiptThumbHTML = `
                         <button type="button" onclick="openReceiptPreview('${item.id}')" title="${t('viewReceiptBtn')}" aria-label="${t('viewReceiptBtn')}"
                             class="relative w-11 h-11 rounded-2xl overflow-hidden border-2 border-rose-400 bg-rose-50 shadow-sm flex-shrink-0 flex flex-col items-center justify-center focus:outline-none focus:ring-2 focus:ring-rose-500 active:scale-95 transition">
+                            ${driveBadgeHTML}
                             <span class="text-base leading-none">📄</span>
                             <span class="text-[9px] font-extrabold text-rose-700 tracking-tighter mt-0.5">PDF</span>
                         </button>
@@ -1889,9 +2137,18 @@
                     receiptThumbHTML = `
                         <button type="button" onclick="openReceiptPreview('${item.id}')" title="${t('viewReceiptBtn')}" aria-label="${t('viewReceiptBtn')}"
                             class="relative w-11 h-11 rounded-2xl overflow-hidden border-2 border-emerald-400 shadow-sm flex-shrink-0 group/thumb focus:outline-none focus:ring-2 focus:ring-emerald-500 active:scale-95 transition">
+                            ${driveBadgeHTML}
                             <img src="${item.receiptImage}" alt="Receipt" class="w-full h-full object-cover">
                             <span class="absolute bottom-0 right-0 bg-emerald-600/90 text-white text-[10px] leading-none px-1 py-0.5 rounded-tl-md">📷</span>
                         </button>
+                    `;
+                } else if (item.driveUrl) {
+                    receiptThumbHTML = `
+                        <a href="${escapeHTML(item.driveUrl)}" target="_blank" rel="noopener noreferrer" title="${t('driveOpenFileBtn')}"
+                            class="relative w-11 h-11 rounded-2xl overflow-hidden border-2 border-blue-400 bg-blue-50 shadow-sm flex-shrink-0 flex flex-col items-center justify-center active:scale-95 transition">
+                            <span class="text-base leading-none">☁️</span>
+                            <span class="text-[9px] font-extrabold text-blue-700 tracking-tighter mt-0.5">DRIVE</span>
+                        </a>
                     `;
                 }
 
@@ -1935,29 +2192,16 @@
             });
         }
 
-        // 防止 XSS 攻擊的字串轉義函式
-        function escapeHTML(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
-        }
-
-        // ==========================================
-        // 匯出消費明細至 Excel (.xlsx)
-        // 欄位順序：No | 日期 | 公司名字 | 類別 | 金額 | 注
-        // ==========================================
+        // 匯出當前篩選時段消費明細至 Excel (.xlsx)
         function exportTransactionsToExcel() {
             const filteredTx = getFilteredTransactions();
-            if (!filteredTx || filteredTx.length === 0) {
-                showToast(t('toastExportEmpty'), 'ℹ️');
+            if (filteredTx.length === 0) {
+                showToast(t('toastExportEmpty'), '⚠️');
                 return;
             }
 
-            // 依日期由舊到新或由新到舊排序（此處依日期順序排列並編上 No）
             const sortedTx = [...filteredTx].sort((a, b) => new Date(a.date) - new Date(b.date));
-
-            // 建立二維陣列，確保第一列標題完全符合指定格式：No, 日期, 公司名字, 類別, 金額, 注
-            const worksheetData = [
+            const rows = [
                 ['No', '日期', '公司名字', '類別', '金額', '注']
             ];
 
@@ -1967,136 +2211,481 @@
                 const categoryStr = getCategoryName(item.categoryId);
                 const amountNum = Number(item.amount) || 0;
                 const noteStr = item.note || '';
-
-                worksheetData.push([
-                    index + 1,
-                    dateStr,
-                    companyStr,
-                    categoryStr,
-                    amountNum,
-                    noteStr
-                ]);
+                rows.push([index + 1, dateStr, companyStr, categoryStr, amountNum, noteStr]);
             });
 
-            if (typeof XLSX !== 'undefined') {
-                const wb = XLSX.utils.book_new();
-                const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+            const worksheet = XLSX.utils.aoa_to_sheet(rows);
+            worksheet['!cols'] = [
+                { wch: 6 },
+                { wch: 14 },
+                { wch: 24 },
+                { wch: 16 },
+                { wch: 14 },
+                { wch: 28 }
+            ];
 
-                // 設定適當欄寬，讓開啟 Excel 時更美觀易讀
-                ws['!cols'] = [
-                    { wch: 6 },   // No
-                    { wch: 14 },  // 日期
-                    { wch: 24 },  // 公司名字
-                    { wch: 14 },  // 類別
-                    { wch: 14 },  // 金額
-                    { wch: 28 }   // 注
-                ];
-
-                // 格式化金額欄位為兩位小數千分位數字格式
-                for (let r = 1; r <= sortedTx.length; r++) {
-                    const cellRef = XLSX.utils.encode_cell({ r, c: 4 });
-                    if (ws[cellRef]) {
-                        ws[cellRef].z = '#,##0.00';
-                    }
+            for (let r = 1; r < rows.length; r++) {
+                const cellRef = XLSX.utils.encode_cell({ r, c: 4 });
+                if (worksheet[cellRef]) {
+                    worksheet[cellRef].z = '#,##0.00';
                 }
-
-                const activeAcc = getActiveAccount();
-                const accName = activeAcc ? activeAcc.name : 'Ledger';
-                const periodLabel = getFormattedPeriodText().replace(/[^\w\u4e00-\u9fa5-]/g, '_');
-                const fileName = `${accName}_消費明細_${periodLabel}.xlsx`;
-
-                XLSX.utils.book_append_sheet(wb, ws, '消費明細');
-                XLSX.writeFile(wb, fileName);
-                showToast(t('toastExportSuccess', sortedTx.length), '📊');
-            } else {
-                // 備援方案：若離線無法載入 SheetJS，則自動匯出帶 UTF-8 BOM 的 CSV（Excel 可直接開啟）
-                const csvContent = '\uFEFF' + worksheetData.map(row =>
-                    row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')
-                ).join('\r\n');
-                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const activeAcc = getActiveAccount();
-                const accName = activeAcc ? activeAcc.name : 'Ledger';
-                a.href = url;
-                a.download = `${accName}_消費明細_${getFormattedPeriodText()}.csv`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                showToast(t('toastExportSuccess', sortedTx.length), '📊');
             }
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '消費明細');
+
+            const activeAcc = getActiveAccount();
+            const safeAccName = (activeAcc && activeAcc.name ? activeAcc.name : '帳本').replace(/[\\/:*?"<>|]/g, '_');
+            const periodLabel = getFormattedPeriodText().replace(/\s+/g, '_');
+            const fileName = `${safeAccName}_消費明細_${periodLabel}.xlsx`;
+
+            XLSX.writeFile(workbook, fileName);
+            showToast(t('toastExportSuccess', sortedTx.length), '📥');
         }
+
+        // 輕量級 Toast 提示通知函式
+        let toastTimer = null;
+        function showToast(message, icon = '✅') {
+            const toast = document.getElementById('toast');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastMessage = document.getElementById('toastMessage');
+            if (!toast || !toastMessage) return;
+
+            if (toastIcon) toastIcon.textContent = icon;
+            toastMessage.textContent = message;
+
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        // ==========================================
+        // 4. 事件監聽器綁定 (語言與篩選器)
+        // ==========================================
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchLanguage(btn.dataset.lang));
+        });
+
+        document.querySelectorAll('.period-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterMode = btn.dataset.period;
+                updateChart();
+                renderTransactionList();
+            });
+        });
+
+        prevPeriodBtn.addEventListener('click', () => {
+            if (filterMode === 'year') {
+                selectedYear -= 1;
+            } else if (filterMode === 'month') {
+                selectedMonth -= 1;
+                if (selectedMonth < 0) {
+                    selectedMonth = 11;
+                    selectedYear -= 1;
+                }
+            }
+            updateChart();
+            renderTransactionList();
+        });
+
+        nextPeriodBtn.addEventListener('click', () => {
+            if (filterMode === 'year') {
+                selectedYear += 1;
+            } else if (filterMode === 'month') {
+                selectedMonth += 1;
+                if (selectedMonth > 11) {
+                    selectedMonth = 0;
+                    selectedYear += 1;
+                }
+            }
+            updateChart();
+            renderTransactionList();
+        });
 
         exportExcelBtn.addEventListener('click', exportTransactionsToExcel);
 
-        // 顯示 Toast 提示訊息
-        let toastTimeout;
-        function showToast(message, icon = '✅') {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMessage').textContent = message;
-            document.getElementById('toastIcon').textContent = icon;
-            
-            toast.classList.remove('opacity-0', 'translate-y-4');
-            
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-4');
-            }, 2500);
+        // 防止 XSS 攻擊的字串轉義函式
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
         }
 
         // ==========================================
-        // 4. 事件處理與操作函式
+        // Google Drive 雲端儲存設定與自動上傳邏輯
         // ==========================================
+        function isDriveConnected() {
+            return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt);
+        }
 
-        // 語言切換事件綁定
-        document.querySelectorAll('.lang-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                switchLanguage(btn.dataset.lang);
-            });
-        });
+        function updateDriveStatusUI() {
+            const connected = isDriveConnected();
+            const statusCard = document.getElementById('driveStatusCard');
+            const cardIcon = document.getElementById('driveCardIcon');
+            const stateText = document.getElementById('driveConnectionStateText');
+            const subText = document.getElementById('driveConnectionSubText');
+            const badge = document.getElementById('driveConnectedBadge');
 
-        // 年 / 月 / 全部 時間維度切換事件綁定
-        document.querySelectorAll('.period-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const newMode = btn.dataset.period;
-                if (newMode && newMode !== filterMode) {
-                    filterMode = newMode;
-                    updateChart();
-                    renderTransactionList();
+            if (connected) {
+                googleDriveStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                if (statusCard) statusCard.className = 'p-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 mb-4 flex items-center justify-between';
+                if (cardIcon) cardIcon.textContent = '☁️';
+                if (stateText) stateText.textContent = t('driveConnectedState');
+                if (subText) subText.textContent = t('driveConnectedSub', driveConfig.folderName || '智慧記帳本_發票備份');
+                if (badge) {
+                    badge.textContent = t('driveConnectedBadge');
+                    badge.classList.remove('hidden');
                 }
-            });
-        });
-
-        // 上一個月 / 上一年 切換按鈕
-        prevPeriodBtn.addEventListener('click', () => {
-            if (filterMode === 'month') {
-                selectedMonth--;
-                if (selectedMonth < 0) {
-                    selectedMonth = 11;
-                    selectedYear--;
-                }
-            } else if (filterMode === 'year') {
-                selectedYear--;
+                driveDisconnectBtn.classList.remove('hidden');
+            } else {
+                googleDriveStatusDot.className = 'w-2 h-2 rounded-full bg-gray-300';
+                if (statusCard) statusCard.className = 'p-3.5 rounded-2xl border border-gray-200 bg-gray-50 mb-4 flex items-center justify-between';
+                if (cardIcon) cardIcon.textContent = '🔌';
+                if (stateText) stateText.textContent = t('driveDisconnectedState');
+                if (subText) subText.textContent = t('driveDisconnectedSub');
+                if (badge) badge.classList.add('hidden');
+                driveDisconnectBtn.classList.add('hidden');
             }
-            updateChart();
-            renderTransactionList();
+        }
+
+        function openDriveModal() {
+            googleClientIdInput.value = driveConfig.clientId || '';
+            driveFolderNameInput.value = driveConfig.folderName || '智慧記帳本_發票備份';
+            driveAutoUploadToggle.checked = driveConfig.autoUpload !== false;
+            driveSyncAccountsToggle.checked = driveConfig.syncAccounts !== false;
+            updateDriveStatusUI();
+
+            driveModal.classList.remove('hidden');
+            setTimeout(() => {
+                driveModal.classList.remove('opacity-0');
+                driveModalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeDriveModal() {
+            driveModal.classList.add('opacity-0');
+            driveModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                driveModal.classList.add('hidden');
+            }, 200);
+        }
+
+        googleDriveBtn.addEventListener('click', openDriveModal);
+        closeDriveModalBtn.addEventListener('click', closeDriveModal);
+        driveModal.addEventListener('click', (e) => {
+            if (e.target === driveModal) closeDriveModal();
         });
 
-        // 下一個月 / 下一年 切換按鈕
-        nextPeriodBtn.addEventListener('click', () => {
-            if (filterMode === 'month') {
-                selectedMonth++;
-                if (selectedMonth > 11) {
-                    selectedMonth = 0;
-                    selectedYear++;
-                }
-            } else if (filterMode === 'year') {
-                selectedYear++;
-            }
-            updateChart();
-            renderTransactionList();
+        driveAutoUploadToggle.addEventListener('change', () => {
+            driveConfig.autoUpload = driveAutoUploadToggle.checked;
+            saveData(true);
         });
+
+        driveSyncAccountsToggle.addEventListener('change', () => {
+            driveConfig.syncAccounts = driveSyncAccountsToggle.checked;
+            saveData(true);
+            if (driveConfig.syncAccounts && isDriveConnected()) {
+                syncAccountsToGoogleDrive(true);
+            }
+        });
+
+        driveBackupNowBtn.addEventListener('click', () => {
+            if (!isDriveConnected()) {
+                showToast(t('toastDriveNotConnected'), '⚠️');
+                return;
+            }
+            syncAccountsToGoogleDrive(true);
+        });
+
+        driveRestoreNowBtn.addEventListener('click', () => {
+            if (!isDriveConnected()) {
+                showToast(t('toastDriveNotConnected'), '⚠️');
+                return;
+            }
+            restoreAccountsFromGoogleDrive();
+        });
+
+        driveDisconnectBtn.addEventListener('click', () => {
+            if (driveAccessToken && window.google?.accounts?.oauth2) {
+                try {
+                    google.accounts.oauth2.revoke(driveAccessToken, () => {});
+                } catch (e) {}
+            }
+            driveAccessToken = null;
+            driveTokenExpiresAt = 0;
+            cachedDriveFolderId = null;
+            cachedAccountsBackupFileId = null;
+            updateDriveStatusUI();
+            showToast(t('toastDriveDisconnected'), '🔌');
+        });
+
+        driveConnectBtn.addEventListener('click', () => {
+            const clientId = googleClientIdInput.value.trim();
+            const folderName = driveFolderNameInput.value.trim() || '智慧記帳本_發票備份';
+            if (!clientId) {
+                showToast(t('toastDriveMissingClientId'), '⚠️');
+                googleClientIdInput.focus();
+                return;
+            }
+
+            if (cachedDriveFolderName !== folderName) {
+                cachedDriveFolderId = null;
+                cachedAccountsBackupFileId = null;
+                cachedDriveFolderName = folderName;
+            }
+
+            driveConfig.clientId = clientId;
+            driveConfig.folderName = folderName;
+            driveConfig.autoUpload = driveAutoUploadToggle.checked;
+            driveConfig.syncAccounts = driveSyncAccountsToggle.checked;
+            saveData(true);
+
+            if (!window.google?.accounts?.oauth2) {
+                showToast(t('toastDriveSdkLoading'), '⏳');
+                return;
+            }
+
+            driveTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: 'https://www.googleapis.com/auth/drive.file',
+                callback: async (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        driveAccessToken = tokenResponse.access_token;
+                        const expiresInSec = Number(tokenResponse.expires_in) || 3500;
+                        driveTokenExpiresAt = Date.now() + (expiresInSec - 60) * 1000;
+                        updateDriveStatusUI();
+                        showToast(t('toastDriveConnected'), '☁️');
+                        if (driveConfig.syncAccounts !== false) {
+                            // 連線成功時優先檢查 Google Drive 上是否已有 smart_expense_backup.json
+                            const existingBackupId = await findAccountsBackupFileId();
+                            if (existingBackupId) {
+                                await restoreAccountsFromGoogleDrive();
+                            } else {
+                                await syncAccountsToGoogleDrive(false);
+                            }
+                        }
+                    }
+                }
+            });
+
+            driveTokenClient.requestAccessToken({ prompt: 'consent' });
+        });
+
+        // 在 Google Drive 中尋找或建立指定的儲存資料夾
+        async function getOrCreateDriveFolder(folderName) {
+            if (cachedDriveFolderId && cachedDriveFolderName === folderName) {
+                return cachedDriveFolderId;
+            }
+            const safeFolderName = folderName.replace(/'/g, "\\'");
+            const query = encodeURIComponent(`name='${safeFolderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`, {
+                headers: { Authorization: `Bearer ${driveAccessToken}` }
+            });
+            if (!searchRes.ok) throw new Error('Drive folder search failed');
+            const searchData = await searchRes.json();
+
+            if (searchData.files && searchData.files.length > 0) {
+                cachedDriveFolderId = searchData.files[0].id;
+                cachedDriveFolderName = folderName;
+                return cachedDriveFolderId;
+            }
+
+            const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${driveAccessToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: folderName,
+                    mimeType: 'application/vnd.google-apps.folder'
+                })
+            });
+            if (!createRes.ok) throw new Error('Drive folder creation failed');
+            const created = await createRes.json();
+            cachedDriveFolderId = created.id;
+            cachedDriveFolderName = folderName;
+            return cachedDriveFolderId;
+        }
+
+        // 將原始發票圖片或 PDF 檔案透過 Multipart 上傳至 Google Drive
+        async function uploadReceiptToGoogleDrive(file, metadata = {}) {
+            if (!driveConfig.autoUpload || !isDriveConnected()) {
+                return null;
+            }
+            try {
+                const folderId = await getOrCreateDriveFolder(driveConfig.folderName || '智慧記帳本_發票備份');
+                const ext = file.name.includes('.') ? file.name.split('.').pop() : (file.type === 'application/pdf' ? 'pdf' : 'jpg');
+                const datePart = metadata.date || getTodayLocalDateString();
+                const companyPart = (metadata.company || 'Receipt').replace(/[\\/:*?"<>|]/g, '_').slice(0, 25);
+                const amountPart = metadata.amount ? `RM${Number(metadata.amount).toFixed(2)}` : '';
+                const driveFileName = `${datePart}_${companyPart}_${amountPart}.${ext}`.replace(/__+/g, '_');
+
+                const fileMeta = {
+                    name: driveFileName,
+                    parents: [folderId],
+                    description: `Expense Tracker Receipt - ${metadata.category || ''} RM ${metadata.amount || ''}`
+                };
+
+                const form = new FormData();
+                form.append('metadata', new Blob([JSON.stringify(fileMeta)], { type: 'application/json' }));
+                form.append('file', file);
+
+                const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${driveAccessToken}`
+                    },
+                    body: form
+                });
+
+                if (!uploadRes.ok) {
+                    throw new Error(`Drive upload error: ${uploadRes.status}`);
+                }
+
+                const uploadedData = await uploadRes.json();
+                return {
+                    fileId: uploadedData.id,
+                    webViewLink: uploadedData.webViewLink || `https://drive.google.com/file/d/${uploadedData.id}/view`
+                };
+            } catch (err) {
+                console.error('Google Drive upload failed:', err);
+                showToast(t('toastDriveUploadFailed'), '⚠️');
+                return null;
+            }
+        }
+
+        // ==========================================
+        // 帳號與消費紀錄完整雲端備份 / 還原 (Google Drive JSON)
+        // ==========================================
+        function scheduleAccountsCloudSync() {
+            if (driveSyncDebounceTimer) {
+                clearTimeout(driveSyncDebounceTimer);
+            }
+            // 當帳號、類別或消費紀錄有任何變動時，觸發 2 秒延遲的 Debounced PATCH 同步上傳
+            driveSyncDebounceTimer = setTimeout(() => {
+                syncAccountsToGoogleDrive(false);
+            }, 2000);
+        }
+
+        async function findAccountsBackupFileId() {
+            if (cachedAccountsBackupFileId) return cachedAccountsBackupFileId;
+            const query = encodeURIComponent(`name='${ACCOUNTS_BACKUP_FILENAME}' and trashed=false`);
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)`, {
+                headers: { Authorization: `Bearer ${driveAccessToken}` }
+            });
+            if (!res.ok) throw new Error('Search backup file failed');
+            const data = await res.json();
+            if (data.files && data.files.length > 0) {
+                cachedAccountsBackupFileId = data.files[0].id;
+                return cachedAccountsBackupFileId;
+            }
+            return null;
+        }
+
+        async function syncAccountsToGoogleDrive(notifyUser = false) {
+            if (!isDriveConnected()) return false;
+            try {
+                const folderId = await getOrCreateDriveFolder(driveConfig.folderName || '智慧記帳本_發票備份');
+                const existingFileId = await findAccountsBackupFileId();
+
+                const backupPayload = {
+                    version: 2,
+                    updatedAt: new Date().toISOString(),
+                    activeAccountId,
+                    customCategories,
+                    accounts
+                };
+
+                const jsonBlob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json' });
+                const form = new FormData();
+
+                if (existingFileId) {
+                    form.append('metadata', new Blob([JSON.stringify({ name: ACCOUNTS_BACKUP_FILENAME })], { type: 'application/json' }));
+                    form.append('file', jsonBlob);
+                    const patchRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id`, {
+                        method: 'PATCH',
+                        headers: { Authorization: `Bearer ${driveAccessToken}` },
+                        body: form
+                    });
+                    if (!patchRes.ok) throw new Error(`Drive patch backup error: ${patchRes.status}`);
+                } else {
+                    form.append('metadata', new Blob([JSON.stringify({
+                        name: ACCOUNTS_BACKUP_FILENAME,
+                        parents: [folderId],
+                        description: 'Smart Expense Tracker Multi-Account & Transactions Backup'
+                    })], { type: 'application/json' }));
+                    form.append('file', jsonBlob);
+                    const postRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${driveAccessToken}` },
+                        body: form
+                    });
+                    if (!postRes.ok) throw new Error(`Drive create backup error: ${postRes.status}`);
+                    const created = await postRes.json();
+                    cachedAccountsBackupFileId = created.id;
+                }
+
+                if (notifyUser) {
+                    showToast(t('toastDriveSyncSuccess'), '☁️');
+                }
+                return true;
+            } catch (err) {
+                console.error('Sync accounts to Google Drive failed:', err);
+                if (notifyUser) {
+                    showToast(t('toastDriveSyncFailed'), '⚠️');
+                }
+                return false;
+            }
+        }
+
+        async function restoreAccountsFromGoogleDrive() {
+            if (!isDriveConnected()) return false;
+            try {
+                const fileId = await findAccountsBackupFileId();
+                if (!fileId) {
+                    showToast(t('toastDriveRestoreEmpty'), 'ℹ️');
+                    return false;
+                }
+
+                const downloadRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                    headers: { Authorization: `Bearer ${driveAccessToken}` }
+                });
+                if (!downloadRes.ok) throw new Error(`Drive download error: ${downloadRes.status}`);
+
+                const restoredData = await downloadRes.json();
+                if (!restoredData || !Array.isArray(restoredData.accounts) || restoredData.accounts.length === 0) {
+                    showToast(t('toastDriveRestoreEmpty'), 'ℹ️');
+                    return false;
+                }
+
+                accounts = restoredData.accounts;
+                if (Array.isArray(restoredData.customCategories)) {
+                    customCategories = restoredData.customCategories;
+                }
+                activeAccountId = (restoredData.activeAccountId && accounts.some(a => a.id === restoredData.activeAccountId))
+                    ? restoredData.activeAccountId
+                    : accounts[0].id;
+
+                syncStateFromActiveAccount();
+                saveData(true);
+
+                updateAppHeaderTitle();
+                renderAccountTabs();
+                renderAccountListModal();
+                renderCategoryButtons();
+                updateChart();
+                renderTransactionList();
+                showToast(t('toastDriveRestoreSuccess'), '☁️');
+                return true;
+            } catch (err) {
+                console.error('Restore accounts from Google Drive failed:', err);
+                showToast(t('toastDriveRestoreFailed'), '⚠️');
+                return false;
+            }
+        }
 
         // ==========================================
         // 發票拍照 / 上傳 AI 辨識與自動記帳 (Gemini API)
@@ -2293,6 +2882,14 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
                     ? buildDateISOFromInput(analyzed.date)
                     : new Date().toISOString();
 
+                // 若已開啟並授權 Google Drive，自動將原始發票相片或 PDF 上傳備份至 Drive
+                const driveUploadResult = await uploadReceiptToGoogleDrive(file, {
+                    date: analyzed.date || getTodayLocalDateString(parsedDateISO),
+                    company: analyzed.company,
+                    amount: analyzed.amount,
+                    category: getCategoryName(analyzed.categoryId)
+                });
+
                 const newTransaction = {
                     id: 'tx-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
                     amount: analyzed.amount,
@@ -2301,7 +2898,9 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
                     note: analyzed.note,
                     date: parsedDateISO,
                     receiptImage: analyzed.receiptImage,
-                    receiptPdf: analyzed.receiptPdf
+                    receiptPdf: analyzed.receiptPdf,
+                    driveUrl: driveUploadResult ? driveUploadResult.webViewLink : null,
+                    driveFileId: driveUploadResult ? driveUploadResult.fileId : null
                 };
 
                 transactions.push(newTransaction);
@@ -2319,7 +2918,11 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
                 renderTransactionList();
 
                 const formattedAmt = formatAmount(newTransaction.amount);
-                showToast(t('toastScanSuccess', formattedAmt, getCategoryName(analyzed.categoryId)), '📸');
+                if (driveUploadResult) {
+                    showToast(`${t('toastScanSuccess', formattedAmt, getCategoryName(analyzed.categoryId))} · ☁️ Drive`, '📸');
+                } else {
+                    showToast(t('toastScanSuccess', formattedAmt, getCategoryName(analyzed.categoryId)), '📸');
+                }
 
             } catch (err) {
                 console.error('Receipt scan error:', err);
@@ -2369,21 +2972,32 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
         // 開啟發票相片或 PDF 預覽彈窗
         window.openReceiptPreview = function(id) {
             const item = transactions.find(tx => tx.id === id);
-            if (!item || (!item.receiptImage && !item.receiptPdf)) return;
+            if (!item || (!item.receiptImage && !item.receiptPdf && !item.driveUrl)) return;
 
             const catName = getCategoryName(item.categoryId);
             receiptPreviewTitle.textContent = t('receiptModalTitle');
+
+            if (item.driveUrl) {
+                receiptPreviewDriveLink.href = item.driveUrl;
+                receiptPreviewDriveLink.classList.remove('hidden');
+            } else {
+                receiptPreviewDriveLink.classList.add('hidden');
+                receiptPreviewDriveLink.href = '#';
+            }
 
             if (item.receiptPdf) {
                 receiptPreviewImg.classList.add('hidden');
                 receiptPreviewImg.src = '';
                 receiptPreviewPdf.classList.remove('hidden');
                 receiptPreviewPdf.src = item.receiptPdf;
-            } else {
+            } else if (item.receiptImage) {
                 receiptPreviewPdf.classList.add('hidden');
                 receiptPreviewPdf.src = '';
                 receiptPreviewImg.classList.remove('hidden');
                 receiptPreviewImg.src = item.receiptImage;
+            } else if (item.driveUrl) {
+                window.open(item.driveUrl, '_blank', 'noopener,noreferrer');
+                return;
             }
             const displayLabel = [catName, item.company, item.note].filter(Boolean).join(' · ');
             receiptPreviewNote.textContent = displayLabel;
@@ -2538,9 +3152,11 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
 
         // 更新編輯視窗內的附件狀態列
         function updateEditAttachmentUI() {
-            if (pendingEditReceiptImage || pendingEditReceiptPdf) {
+            if (pendingEditReceiptImage || pendingEditReceiptPdf || pendingEditDriveUrl) {
                 editAttachmentStatus.classList.remove('hidden');
-                editAttachmentStatusText.textContent = t('editAttachmentPresent');
+                editAttachmentStatusText.textContent = pendingEditDriveUrl
+                    ? `${t('editAttachmentPresent')} (☁️ Google Drive)`
+                    : t('editAttachmentPresent');
             } else {
                 editAttachmentStatus.classList.add('hidden');
             }
@@ -2554,6 +3170,7 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
         removeEditAttachmentBtn.addEventListener('click', () => {
             pendingEditReceiptImage = null;
             pendingEditReceiptPdf = null;
+            pendingEditDriveUrl = null;
             updateEditAttachmentUI();
         });
 
@@ -2574,6 +3191,13 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
 
             try {
                 const analyzed = await analyzeReceiptFileWithAI(file);
+                const driveUploadResult = await uploadReceiptToGoogleDrive(file, {
+                    date: analyzed.date || editDateInput.value || getTodayLocalDateString(),
+                    company: analyzed.company,
+                    amount: analyzed.amount,
+                    category: getCategoryName(analyzed.categoryId)
+                });
+
                 editAmountInput.value = analyzed.amount;
                 editingCategoryId = analyzed.categoryId;
                 if (analyzed.date) {
@@ -2587,10 +3211,13 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
                 }
                 pendingEditReceiptImage = analyzed.receiptImage;
                 pendingEditReceiptPdf = analyzed.receiptPdf;
+                if (driveUploadResult) {
+                    pendingEditDriveUrl = driveUploadResult.webViewLink;
+                }
 
                 renderEditCategoryButtons();
                 updateEditAttachmentUI();
-                showToast(t('toastEditScanFilled'), '📸');
+                showToast(driveUploadResult ? `${t('toastEditScanFilled')} (☁️ Drive)` : t('toastEditScanFilled'), '📸');
             } catch (err) {
                 console.error('Edit receipt scan error:', err);
                 showToast(t('toastScanFailed'), '⚠️');
@@ -2616,6 +3243,7 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
             editNoteInput.value = item.note || '';
             pendingEditReceiptImage = item.receiptImage || null;
             pendingEditReceiptPdf = item.receiptPdf || null;
+            pendingEditDriveUrl = item.driveUrl || null;
 
             renderEditCategoryButtons();
             updateEditAttachmentUI();
@@ -2667,7 +3295,8 @@ Extract the final total amount paid (grand total after tax/rounding), the compan
                 note: editNoteInput.value.trim(),
                 date: updatedDateISO,
                 receiptImage: pendingEditReceiptImage,
-                receiptPdf: pendingEditReceiptPdf
+                receiptPdf: pendingEditReceiptPdf,
+                driveUrl: pendingEditDriveUrl
             };
 
             saveData();
