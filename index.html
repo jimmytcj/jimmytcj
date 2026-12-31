@@ -1240,10 +1240,11 @@
 
         // Google Drive 雲端設定狀態
         const CLIENT_ID = '443081336342-u68eg4pneeumv0g66clegtkhfdbqiop8.apps.googleusercontent.com';
+        const DEFAULT_GEMINI_API_KEY = '';
         const DRIVE_BACKUP_FILENAME = 'smart_expense_backup.json';
         const LEGACY_DRIVE_BACKUP_FILENAME = 'expense_tracker_accounts_backup.json';
         let googleClientId = CLIENT_ID;
-        let geminiApiKey = '';
+        let geminiApiKey = DEFAULT_GEMINI_API_KEY;
         let driveFolderName = '智慧記帳本_發票備份';
         let driveAccessToken = null;
         let driveTokenExpiresAt = 0;
@@ -1650,14 +1651,50 @@
         // ==========================================
         function loadDriveConfig() {
             try {
-                const savedGeminiKey = localStorage.getItem(STORAGE_KEY_GEMINI_KEY);
-                if (savedGeminiKey) {
-                    geminiApiKey = savedGeminiKey.trim();
+                // 支援透過專屬書籤網址參數 (?key=YOUR_API_KEY 或 #key=YOUR_API_KEY) 自動匯入並清除網址列
+                let importedKeyFromUrl = '';
+                try {
+                    const urlObj = new URL(window.location.href);
+                    const queryKey = urlObj.searchParams.get('key') || urlObj.searchParams.get('apikey');
+                    if (queryKey && queryKey.trim()) {
+                        importedKeyFromUrl = queryKey.trim();
+                        urlObj.searchParams.delete('key');
+                        urlObj.searchParams.delete('apikey');
+                        window.history.replaceState({}, document.title, urlObj.pathname + urlObj.search + urlObj.hash);
+                    } else if (window.location.hash && window.location.hash.includes('key=')) {
+                        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+                        const hashKey = hashParams.get('key') || hashParams.get('apikey');
+                        if (hashKey && hashKey.trim()) {
+                            importedKeyFromUrl = hashKey.trim();
+                            hashParams.delete('key');
+                            hashParams.delete('apikey');
+                            const remainingHash = hashParams.toString();
+                            window.history.replaceState({}, document.title, urlObj.pathname + urlObj.search + (remainingHash ? '#' + remainingHash : ''));
+                        }
+                    }
+                } catch (urlErr) {
+                    console.warn('解析網址金鑰參數失敗:', urlErr);
                 }
+
+                if (importedKeyFromUrl) {
+                    geminiApiKey = importedKeyFromUrl;
+                    localStorage.setItem(STORAGE_KEY_GEMINI_KEY, geminiApiKey);
+                } else {
+                    const savedGeminiKey = localStorage.getItem(STORAGE_KEY_GEMINI_KEY);
+                    if (savedGeminiKey && savedGeminiKey.trim()) {
+                        geminiApiKey = savedGeminiKey.trim();
+                    } else if (DEFAULT_GEMINI_API_KEY) {
+                        geminiApiKey = DEFAULT_GEMINI_API_KEY.trim();
+                    }
+                }
+
                 const raw = localStorage.getItem(STORAGE_KEY_DRIVE_CFG);
                 if (raw) {
                     const cfg = JSON.parse(raw);
                     googleClientId = cfg.clientId || CLIENT_ID;
+                    if (!geminiApiKey && cfg.geminiApiKey) {
+                        geminiApiKey = cfg.geminiApiKey.trim();
+                    }
                     driveFolderName = cfg.folderName || '智慧記帳本_發票備份';
                     driveFolderId = cfg.folderId || null;
                     driveSyncAccountsEnabled = Boolean(cfg.syncAccountsEnabled);
@@ -1680,11 +1717,12 @@
         function saveDriveConfig() {
             try {
                 if (geminiApiKeyInput) {
-                    geminiApiKey = geminiApiKeyInput.value.trim();
+                    geminiApiKey = geminiApiKeyInput.value.trim() || DEFAULT_GEMINI_API_KEY;
                 }
                 localStorage.setItem(STORAGE_KEY_GEMINI_KEY, geminiApiKey);
                 localStorage.setItem(STORAGE_KEY_DRIVE_CFG, JSON.stringify({
                     clientId: googleClientId,
+                    geminiApiKey: geminiApiKey,
                     folderName: driveFolderName,
                     folderId: driveFolderId,
                     syncAccountsEnabled: driveSyncAccountsEnabled,
@@ -1943,6 +1981,7 @@
                 version: 1,
                 updatedAt: new Date().toISOString(),
                 activeAccountId,
+                geminiApiKey,
                 customCategories,
                 accounts
             };
@@ -2098,6 +2137,11 @@
                 if (backupData && Array.isArray(backupData.accounts) && backupData.accounts.length > 0) {
                     clearTimeout(driveSyncDebounceTimer);
                     accounts = backupData.accounts;
+                    if (backupData.geminiApiKey && typeof backupData.geminiApiKey === 'string') {
+                        geminiApiKey = backupData.geminiApiKey.trim();
+                        if (geminiApiKeyInput) geminiApiKeyInput.value = geminiApiKey;
+                        saveDriveConfig();
+                    }
                     if (Array.isArray(backupData.customCategories)) {
                         customCategories = backupData.customCategories;
                     }
@@ -4260,6 +4304,11 @@
         driveSettingsBtn.addEventListener('click', openDriveModal);
         driveCloseTopBtn.addEventListener('click', closeDriveModal);
         driveCancelBtn.addEventListener('click', closeDriveModal);
+        if (geminiApiKeyInput) {
+            geminiApiKeyInput.addEventListener('input', () => {
+                saveDriveConfig();
+            });
+        }
         driveConnectBtn.addEventListener('click', () => requestGoogleDriveAuth(false));
         driveSyncAccountsCheckbox.addEventListener('change', () => {
             driveSyncAccountsEnabled = driveSyncAccountsCheckbox.checked;
