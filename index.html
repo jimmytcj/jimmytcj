@@ -68,6 +68,12 @@
                         <span>👥</span>
                         <span id="manageAccountsBtnText">帳號管理</span>
                     </button>
+                    <!-- 週期性固定支出管理按鈕 -->
+                    <button id="recurringBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
+                        <span>🔁</span>
+                        <span id="recurringBtnText">固定支出</span>
+                        <span id="recurringCountBadge" class="hidden bg-white text-indigo-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
+                    </button>
                     <!-- Google Drive 雲端儲存設定按鈕 -->
                     <button id="driveSettingsBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
                         <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
@@ -98,7 +104,14 @@
             <div class="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5">
                 <div class="flex justify-between items-start gap-2">
                     <div>
-                        <p id="totalExpenseLabel" class="text-white/85 text-xs sm:text-sm font-medium mb-1">本月總支出金額</p>
+                        <div class="flex items-center gap-2 mb-1 flex-wrap">
+                            <p id="totalExpenseLabel" class="text-white/85 text-xs sm:text-sm font-medium">本月總支出金額</p>
+                            <button type="button" id="toggleMonthlyHistoryBtn" class="text-[11px] bg-white/20 hover:bg-white/30 text-white px-2.5 py-0.5 rounded-full font-semibold transition flex items-center gap-1 cursor-pointer">
+                                <span>📅</span>
+                                <span id="toggleMonthlyHistoryText">歷月總支出</span>
+                                <span id="toggleMonthlyHistoryArrow" class="text-[9px] transition-transform duration-200">▼</span>
+                            </button>
+                        </div>
                         <div class="flex items-baseline gap-2">
                             <span class="text-2xl sm:text-3xl font-bold">RM</span>
                             <span id="totalAmountDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight">0.00</span>
@@ -108,6 +121,16 @@
                     <span id="overBudgetBadge" class="hidden bg-white text-red-600 text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full shadow-md animate-pulse">
                         ⚠️ 已超支！
                     </span>
+                </div>
+
+                <!-- 歷月總支出展開清單 (預設隱藏) -->
+                <div id="monthlyHistoryPanel" class="hidden mt-3 pt-3 border-t border-white/20">
+                    <div class="flex justify-between items-center mb-2">
+                        <span id="monthlyHistoryPanelTitle" class="text-xs font-bold text-white/90">各月份總支出紀錄（點擊月份可切換檢視）</span>
+                    </div>
+                    <div id="monthlyHistoryList" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        <!-- 由 JS 動態填入各月份總支出 -->
+                    </div>
                 </div>
 
                 <!-- 每月預算進度條區塊 -->
@@ -221,19 +244,19 @@
                 </div>
             </form>
         </section>
-
-        <!-- 區塊 2：支出比例圓餅圖分析 (支援按月 / 按年 / 全部切換) -->
+        <!-- 區塊 2：支出比例圓餅圖分析 (支援按日 / 按月 / 按年 / 全部切換) -->
         <section class="bg-white rounded-3xl shadow-md p-5 sm:p-6 border border-gray-100">
             <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                 <h2 id="chartTitle" class="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-2">
                     <span class="w-2 h-5 bg-purple-600 rounded-full inline-block"></span>
                     支出比例分析
                 </h2>
-                <!-- 按月 / 按年 / 全部 膠囊切換器 -->
+                <!-- 按日 / 按月 / 按年 / 全部 膠囊切換器 -->
                 <div class="flex items-center bg-gray-100 p-1 rounded-xl" role="group">
-                    <button type="button" data-period="month" class="period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">按月</button>
-                    <button type="button" data-period="year" class="period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">按年</button>
-                    <button type="button" data-period="all" class="period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">全部</button>
+                    <button type="button" data-period="day" class="period-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">按日</button>
+                    <button type="button" data-period="month" class="period-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">按月</button>
+                    <button type="button" data-period="year" class="period-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">按年</button>
+                    <button type="button" data-period="all" class="period-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer">全部</button>
                 </div>
             </div>
 
@@ -241,7 +264,7 @@
             <div class="flex flex-wrap justify-between items-center gap-2 bg-gray-50 border border-gray-100 rounded-2xl px-3.5 py-2.5 mb-4">
                 <div id="periodNavigator" class="flex items-center gap-2">
                     <button type="button" id="prevPeriodBtn" class="w-8 h-8 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 font-bold flex items-center justify-center transition cursor-pointer">◀</button>
-                    <span id="currentPeriodDisplay" class="text-sm font-extrabold text-indigo-700 min-w-[92px] text-center">2026-12</span>
+                    <span id="currentPeriodDisplay" class="text-sm font-extrabold text-indigo-700 min-w-[104px] text-center">2026-12</span>
                     <button type="button" id="nextPeriodBtn" class="w-8 h-8 rounded-xl bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 font-bold flex items-center justify-center transition cursor-pointer">▶</button>
                 </div>
                 <div class="text-xs sm:text-sm font-bold text-gray-700">
@@ -269,7 +292,7 @@
 
         <!-- 區塊 3：近期消費明細列表 -->
         <section class="bg-white rounded-3xl shadow-md p-5 sm:p-6 border border-gray-100">
-            <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                 <h2 id="historyTitle" class="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-2">
                     <span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>
                     消費明細
@@ -281,6 +304,20 @@
                     </button>
                     <span id="recordCountBadge" class="text-xs font-semibold bg-gray-100 text-gray-600 px-2.5 py-1 rounded-full">0 筆</span>
                 </div>
+            </div>
+
+            <!-- 搜尋與類別篩選列 -->
+            <div class="flex flex-col sm:flex-row gap-2 mb-4">
+                <div class="relative flex-1">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">🔍</span>
+                    <input type="text" id="searchTxInput" placeholder="搜尋公司名字、備註、金額或日期..."
+                        class="w-full pl-9 pr-8 py-2 text-xs sm:text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition">
+                    <button type="button" id="clearSearchTxBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 text-xs font-bold flex items-center justify-center transition cursor-pointer" title="Clear">✕</button>
+                </div>
+                <select id="searchCategoryFilter" aria-label="Filter by category"
+                    class="px-3 py-2 text-xs sm:text-sm font-semibold text-gray-700 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:bg-white transition cursor-pointer sm:w-44">
+                    <option value="all">全部類別</option>
+                </select>
             </div>
 
             <div id="transactionList" class="divide-y divide-gray-100 max-h-[420px] overflow-y-auto pr-1">
@@ -309,6 +346,60 @@
                 <button type="button" id="budgetCancelBtn" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition cursor-pointer">取消</button>
                 <button type="button" id="budgetSaveBtn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition cursor-pointer">儲存預算</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 週期性固定支出管理對話框 Modal -->
+    <div id="recurringModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-200">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl transform scale-95 transition-transform duration-200 max-h-[90vh] flex flex-col" id="recurringModalContent">
+            <div class="flex justify-between items-center mb-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🔁</span>
+                    <h3 id="recurringModalTitle" class="text-lg font-bold text-gray-800">週期性固定支出</h3>
+                </div>
+                <button type="button" id="recurringCloseTopBtn" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold flex items-center justify-center transition cursor-pointer">✕</button>
+            </div>
+            <p id="recurringModalDesc" class="text-xs text-gray-500 mb-3">設定房租、車貸、水電網路或訂閱服務，到達扣款日將自動加入消費明細。</p>
+
+            <!-- 現有週期性支出列表 -->
+            <div id="recurringListContainer" class="space-y-2.5 overflow-y-auto max-h-[240px] pr-1 mb-4">
+                <!-- 由 JS 動態生成 -->
+            </div>
+
+            <!-- 新增週期性固定支出表單 -->
+            <form id="addRecurringForm" class="bg-gray-50 border border-gray-200 rounded-2xl p-3.5 space-y-2.5">
+                <div id="addRecurringSectionTitle" class="text-xs font-bold text-gray-600 uppercase tracking-wider">＋ 新增週期性固定支出</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="relative flex items-center">
+                        <span class="absolute left-3 text-xs font-bold text-gray-400">RM</span>
+                        <input type="text" id="recAmountInput" inputmode="numeric" placeholder="0.00" required
+                            class="w-full pl-10 pr-3 py-2 text-base font-bold text-gray-800 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <select id="recCategorySelect" aria-label="Category"
+                        class="w-full px-3 py-2 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 cursor-pointer">
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="recCompanyInput" placeholder="公司 / 項目名稱（如：房租、Unifi、Netflix...）" required
+                        class="w-full px-3 py-2 text-xs sm:text-sm text-gray-800 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                    <input type="text" id="recNoteInput" placeholder="備註（選填）"
+                        class="w-full px-3 py-2 text-xs sm:text-sm text-gray-800 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                    <select id="recFrequencySelect" aria-label="Frequency"
+                        class="w-full px-3 py-2 text-xs sm:text-sm font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500 cursor-pointer">
+                        <option value="monthly">每月固定</option>
+                        <option value="weekly">每週固定</option>
+                        <option value="yearly">每年固定</option>
+                    </select>
+                    <div class="flex items-center gap-1.5">
+                        <span id="recNextDateLabel" class="text-[11px] text-gray-500 shrink-0 font-medium">下次扣款:</span>
+                        <input type="date" id="recNextDateInput" required
+                            class="w-full px-2.5 py-2 text-xs text-gray-700 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                    </div>
+                    <button type="submit" id="addRecurringSubmitBtn" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer">新增固定支出</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -583,7 +674,11 @@
                 setBudgetBtn: '設定預算',
                 clearAllBtn: '清空紀錄',
                 totalExpenseLabel: '本月總支出金額',
+                selectedMonthExpenseLabel: '{0} 總支出金額',
                 overBudgetBadge: '⚠️ 已超支！',
+                toggleMonthlyHistory: '歷月總支出',
+                monthlyHistoryPanelTitle: '各月份總支出紀錄（點擊月份可切換檢視）',
+                noMonthlyHistoryText: '尚無其他月份的支出紀錄',
                 monthlyBudgetLabel: '每月預算',
                 budgetRemaining: '剩餘 RM {0}',
                 budgetOver: '超出預算 RM {0}',
@@ -603,6 +698,7 @@
                 notePlaceholder: '備註（例如：午餐牛肉麵、搭捷運...）',
                 submitBtn: '新增支出',
                 chartTitle: '支出比例分析',
+                periodDay: '按日',
                 periodMonth: '按月',
                 periodYear: '按年',
                 periodAll: '全部',
@@ -621,6 +717,9 @@
                 toastExcelExported: '已成功匯出 Excel（共 {0} 筆）',
                 toastNoDataToExport: '目前沒有可匯出的消費紀錄',
                 recordCount: '{0} 筆',
+                searchPlaceholder: '搜尋公司名字、備註、金額或日期...',
+                filterAllCategories: '全部類別',
+                emptySearchListText: '找不到符合搜尋條件的消費紀錄',
                 emptyListText: '此期間尚無消費明細',
                 budgetModalTitle: '設定每月預算',
                 budgetModalDesc: '當本月總花費超過此金額時，看板將會轉為紅色警示。',
@@ -645,6 +744,25 @@
                 toastCleared: '已清空所有紀錄',
                 toastInvalidBudget: '請輸入大於 0 的有效預算金額',
                 toastBudgetSaved: '已更新每月預算為 RM {0}',
+                recurringBtn: '固定支出',
+                recurringModalTitle: '週期性固定支出',
+                recurringModalDesc: '設定房租、車貸、水電網路或訂閱服務，到達扣款日將自動加入消費明細。',
+                addRecurringSectionTitle: '＋ 新增週期性固定支出',
+                recCompanyPlaceholder: '公司 / 項目名稱（如：房租、Unifi、Netflix...）',
+                recNotePlaceholder: '備註（選填）',
+                freqMonthly: '每月固定',
+                freqWeekly: '每週固定',
+                freqYearly: '每年固定',
+                recNextDateLabel: '下次扣款:',
+                addRecurringSubmitBtn: '新增固定支出',
+                emptyRecurringText: '尚未設定任何週期性固定支出',
+                recNextDueTag: '下次：{0}',
+                recTriggerNowBtn: '立即入帳',
+                recPausedBadge: '已暫停',
+                toastRecurringAdded: '已新增固定支出：{0}',
+                toastRecurringTriggered: '已入帳固定支出：{0} RM {1}',
+                toastRecurringAutoLogged: '已自動入帳 {0} 筆到期固定支出！',
+                toastRecurringDeleted: '已刪除該固定支出規則',
                 editModalTitle: '編輯消費紀錄',
                 editScanReceiptBtn: '拍照 / 上傳發票或 PDF AI 填入',
                 editReceiptAttached: '已附加發票檔案（儲存後更新）',
@@ -720,7 +838,11 @@
                 setBudgetBtn: 'Budget',
                 clearAllBtn: 'Clear All',
                 totalExpenseLabel: 'Total Monthly Expenses',
+                selectedMonthExpenseLabel: '{0} Total Expenses',
                 overBudgetBadge: '⚠️ Over Budget!',
+                toggleMonthlyHistory: 'Past Months',
+                monthlyHistoryPanelTitle: 'Monthly Total History (Click a month to view)',
+                noMonthlyHistoryText: 'No expense records in other months yet',
                 monthlyBudgetLabel: 'Monthly Budget',
                 budgetRemaining: 'Left RM {0}',
                 budgetOver: 'Over by RM {0}',
@@ -740,6 +862,7 @@
                 notePlaceholder: 'Note (e.g., Lunch, Grab, Groceries...)',
                 submitBtn: 'Add Expense',
                 chartTitle: 'Expense Breakdown',
+                periodDay: 'Daily',
                 periodMonth: 'Monthly',
                 periodYear: 'Yearly',
                 periodAll: 'All Time',
@@ -758,6 +881,9 @@
                 toastExcelExported: 'Exported {0} records to Excel',
                 toastNoDataToExport: 'No transactions available to export',
                 recordCount: '{0} items',
+                searchPlaceholder: 'Search company, note, amount or date...',
+                filterAllCategories: 'All Categories',
+                emptySearchListText: 'No matching transactions found',
                 emptyListText: 'No transactions in this period',
                 budgetModalTitle: 'Set Monthly Budget',
                 budgetModalDesc: 'The dashboard will turn red when monthly spending exceeds this limit.',
@@ -782,6 +908,25 @@
                 toastCleared: 'All records cleared',
                 toastInvalidBudget: 'Please enter a budget greater than 0',
                 toastBudgetSaved: 'Monthly budget updated to RM {0}',
+                recurringBtn: 'Recurring',
+                recurringModalTitle: 'Recurring Fixed Expenses',
+                recurringModalDesc: 'Set up rent, car loans, utilities, or subscriptions. Due items are automatically logged.',
+                addRecurringSectionTitle: '＋ Add Recurring Expense',
+                recCompanyPlaceholder: 'Company / Item (e.g. Rent, Unifi, Netflix...)',
+                recNotePlaceholder: 'Note (Optional)',
+                freqMonthly: 'Monthly',
+                freqWeekly: 'Weekly',
+                freqYearly: 'Yearly',
+                recNextDateLabel: 'Next Due:',
+                addRecurringSubmitBtn: 'Add Rule',
+                emptyRecurringText: 'No recurring fixed expenses configured yet',
+                recNextDueTag: 'Next: {0}',
+                recTriggerNowBtn: 'Log Now',
+                recPausedBadge: 'Paused',
+                toastRecurringAdded: 'Added recurring expense: {0}',
+                toastRecurringTriggered: 'Logged recurring expense: {0} RM {1}',
+                toastRecurringAutoLogged: 'Auto-logged {0} due recurring expense(s)!',
+                toastRecurringDeleted: 'Recurring rule deleted',
                 editModalTitle: 'Edit Transaction',
                 editScanReceiptBtn: 'Scan / Upload Receipt or PDF (AI)',
                 editReceiptAttached: 'Receipt file attached (will update on save)',
@@ -857,7 +1002,11 @@
                 setBudgetBtn: 'Bajet',
                 clearAllBtn: 'Padam Semua',
                 totalExpenseLabel: 'Jumlah Perbelanjaan Bulanan',
+                selectedMonthExpenseLabel: 'Jumlah Perbelanjaan {0}',
                 overBudgetBadge: '⚠️ Melebihi Bajet!',
+                toggleMonthlyHistory: 'Bulan Lepas',
+                monthlyHistoryPanelTitle: 'Sejarah Jumlah Bulanan (Klik bulan untuk lihat)',
+                noMonthlyHistoryText: 'Tiada rekod perbelanjaan bulan lain lagi',
                 monthlyBudgetLabel: 'Bajet Bulanan',
                 budgetRemaining: 'Baki RM {0}',
                 budgetOver: 'Lebih Bajet RM {0}',
@@ -877,6 +1026,7 @@
                 notePlaceholder: 'Catatan (cth: Makan tengah hari, Grab...)',
                 submitBtn: 'Tambah',
                 chartTitle: 'Analisis Perbelanjaan',
+                periodDay: 'Harian',
                 periodMonth: 'Bulanan',
                 periodYear: 'Tahunan',
                 periodAll: 'Semua',
@@ -895,6 +1045,9 @@
                 toastExcelExported: 'Berjaya eksport {0} rekod ke Excel',
                 toastNoDataToExport: 'Tiada rekod transaksi untuk dieksport',
                 recordCount: '{0} rekod',
+                searchPlaceholder: 'Cari syarikat, catatan, jumlah atau tarikh...',
+                filterAllCategories: 'Semua Kategori',
+                emptySearchListText: 'Tiada rekod transaksi yang sepadan ditemui',
                 emptyListText: 'Tiada transaksi dalam tempoh ini',
                 budgetModalTitle: 'Tetapkan Bajet Bulanan',
                 budgetModalDesc: 'Paparan akan bertukar merah apabila perbelanjaan melebihi had ini.',
@@ -919,6 +1072,25 @@
                 toastCleared: 'Semua rekod telah dipadam',
                 toastInvalidBudget: 'Sila masukkan bajet lebih daripada 0',
                 toastBudgetSaved: 'Bajet bulanan dikemas kini ke RM {0}',
+                recurringBtn: 'Tetap',
+                recurringModalTitle: 'Perbelanjaan Tetap Berulang',
+                recurringModalDesc: 'Tetapkan sewa, pinjaman kereta, bil utiliti atau langganan. Akan direkod secara automatik pada tarikh bil.',
+                addRecurringSectionTitle: '＋ Tambah Perbelanjaan Tetap',
+                recCompanyPlaceholder: 'Syarikat / Perkara (cth: Sewa, Unifi, Netflix...)',
+                recNotePlaceholder: 'Catatan (Pilihan)',
+                freqMonthly: 'Bulanan',
+                freqWeekly: 'Mingguan',
+                freqYearly: 'Tahunan',
+                recNextDateLabel: 'Bil Seterusnya:',
+                addRecurringSubmitBtn: 'Tambah',
+                emptyRecurringText: 'Tiada perbelanjaan tetap berulang ditetapkan',
+                recNextDueTag: 'Seterusnya: {0}',
+                recTriggerNowBtn: 'Rekod Kini',
+                recPausedBadge: 'Dijeda',
+                toastRecurringAdded: 'Perbelanjaan tetap ditambah: {0}',
+                toastRecurringTriggered: 'Direkod: {0} RM {1}',
+                toastRecurringAutoLogged: '{0} perbelanjaan tetap telah direkod secara automatik!',
+                toastRecurringDeleted: 'Peraturan perbelanjaan tetap dipadam',
                 editModalTitle: 'Edit Transaksi',
                 editScanReceiptBtn: 'Imbas / Muat Naik Resit atau PDF (AI)',
                 editReceiptAttached: 'Fail resit dilampirkan (dikemas kini selepas simpan)',
@@ -990,10 +1162,11 @@
 
         // 應用程式狀態
         let currentLang = 'zh';
-        let accounts = []; // 多帳號列表: [{ id, name, avatar, monthlyBudget, transactions }]
+        let accounts = []; // 多帳號列表: [{ id, name, avatar, monthlyBudget, transactions, recurringExpenses }]
         let activeAccountId = 'acc_default';
         let customCategories = []; // 自訂類別列表: [{ id, name, emoji, color, bgLight, textCol, borderCol }]
         let transactions = [];
+        let recurringExpenses = [];
         let monthlyBudget = 3000;
         let selectedCategoryId = 'food';
         let editingCategoryId = 'food';
@@ -1002,9 +1175,12 @@
         let editingDriveFileUrl = null;
         let pendingConfirmAction = 'clear_all'; // 'clear_all' | 'delete_account'
         let pendingDeleteAccountId = null;
-        let filterMode = 'month'; // 'month' | 'year' | 'all'
+        let filterMode = 'month'; // 'day' | 'month' | 'year' | 'all'
+        let selectedDayKey = '';   // YYYY-MM-DD
         let selectedMonthKey = ''; // YYYY-MM
         let selectedYearKey = '';  // YYYY
+        let searchQuery = '';
+        let searchCategoryId = 'all';
         let pieChartInstance = null;
 
         // Google Drive 雲端設定狀態
@@ -1065,11 +1241,18 @@
         const budgetRemainingText = document.getElementById('budgetRemainingText');
         const budgetProgressBar = document.getElementById('budgetProgressBar');
         const overBudgetBadge = document.getElementById('overBudgetBadge');
+        const toggleMonthlyHistoryBtn = document.getElementById('toggleMonthlyHistoryBtn');
+        const toggleMonthlyHistoryArrow = document.getElementById('toggleMonthlyHistoryArrow');
+        const monthlyHistoryPanel = document.getElementById('monthlyHistoryPanel');
+        const monthlyHistoryList = document.getElementById('monthlyHistoryList');
         const setBudgetBtn = document.getElementById('setBudgetBtn');
         const budgetValueTrigger = document.getElementById('budgetValueTrigger');
         const transactionList = document.getElementById('transactionList');
         const exportExcelBtn = document.getElementById('exportExcelBtn');
         const recordCountBadge = document.getElementById('recordCountBadge');
+        const searchTxInput = document.getElementById('searchTxInput');
+        const clearSearchTxBtn = document.getElementById('clearSearchTxBtn');
+        const searchCategoryFilter = document.getElementById('searchCategoryFilter');
         const emptyChartState = document.getElementById('emptyChartState');
         const chartContainerWrapper = document.getElementById('chartContainerWrapper');
         const categoryBreakdown = document.getElementById('categoryBreakdown');
@@ -1092,6 +1275,21 @@
         const budgetInput = document.getElementById('budgetInput');
         const budgetCancelBtn = document.getElementById('budgetCancelBtn');
         const budgetSaveBtn = document.getElementById('budgetSaveBtn');
+
+        // 週期性固定支出元素
+        const recurringBtn = document.getElementById('recurringBtn');
+        const recurringCountBadge = document.getElementById('recurringCountBadge');
+        const recurringModal = document.getElementById('recurringModal');
+        const recurringModalContent = document.getElementById('recurringModalContent');
+        const recurringCloseTopBtn = document.getElementById('recurringCloseTopBtn');
+        const recurringListContainer = document.getElementById('recurringListContainer');
+        const addRecurringForm = document.getElementById('addRecurringForm');
+        const recAmountInput = document.getElementById('recAmountInput');
+        const recCategorySelect = document.getElementById('recCategorySelect');
+        const recCompanyInput = document.getElementById('recCompanyInput');
+        const recNoteInput = document.getElementById('recNoteInput');
+        const recFrequencySelect = document.getElementById('recFrequencySelect');
+        const recNextDateInput = document.getElementById('recNextDateInput');
 
         const editTransactionModal = document.getElementById('editTransactionModal');
         const editTransactionModalContent = document.getElementById('editTransactionModalContent');
@@ -1263,9 +1461,11 @@
             if (acc) {
                 activeAccountId = acc.id;
                 transactions = Array.isArray(acc.transactions) ? acc.transactions : [];
+                recurringExpenses = Array.isArray(acc.recurringExpenses) ? acc.recurringExpenses : [];
                 monthlyBudget = (typeof acc.monthlyBudget === 'number' && acc.monthlyBudget > 0) ? acc.monthlyBudget : 3000;
             } else {
                 transactions = [];
+                recurringExpenses = [];
                 monthlyBudget = 3000;
             }
         }
@@ -1329,7 +1529,8 @@
                         isDefaultName: true,
                         avatar: '👤',
                         monthlyBudget: initialBudget,
-                        transactions: initialTx
+                        transactions: initialTx,
+                        recurringExpenses: []
                     }];
                     activeAccountId = 'acc_default';
                     saveData(true);
@@ -1347,7 +1548,8 @@
                     isDefaultName: true,
                     avatar: '👤',
                     monthlyBudget: 3000,
-                    transactions: []
+                    transactions: [],
+                    recurringExpenses: []
                 }];
                 activeAccountId = 'acc_default';
                 syncStateFromActiveAccount();
@@ -1359,6 +1561,7 @@
                 const activeAcc = getActiveAccount();
                 if (activeAcc) {
                     activeAcc.transactions = transactions;
+                    activeAcc.recurringExpenses = recurringExpenses;
                     activeAcc.monthlyBudget = monthlyBudget;
                 }
                 localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
@@ -1851,6 +2054,7 @@
                                 .map(tx => getTxDateStr(tx))
                                 .sort((a, b) => b.localeCompare(a))[0];
                             if (latestDate) {
+                                selectedDayKey = latestDate;
                                 selectedMonthKey = latestDate.slice(0, 7);
                                 selectedYearKey = latestDate.slice(0, 4);
                             }
@@ -1926,11 +2130,13 @@
             const currentAcc = getActiveAccount();
             if (currentAcc) {
                 currentAcc.transactions = transactions;
+                currentAcc.recurringExpenses = recurringExpenses;
                 currentAcc.monthlyBudget = monthlyBudget;
             }
 
             activeAccountId = accountId;
             syncStateFromActiveAccount();
+            processDueRecurringExpenses(true);
             saveData();
             applyLanguageUI();
             updateUI();
@@ -2088,7 +2294,8 @@
                 isDefaultName: false,
                 avatar,
                 monthlyBudget: validBudget,
-                transactions: []
+                transactions: [],
+                recurringExpenses: []
             };
 
             accounts.push(newAcc);
@@ -2096,6 +2303,271 @@
             switchAccount(newAcc.id);
             renderAccountsModalList();
             showToast(t('toastAccountAdded', name), avatar);
+        });
+
+        // ==========================================
+        // 4.5 週期性固定支出管理與自動入帳引擎
+        // ==========================================
+        function advanceRecurringDate(dateStr, frequency) {
+            const parts = String(dateStr).split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return getTodayLocalDateString();
+            const [y, m, d] = parts;
+
+            if (frequency === 'weekly') {
+                const dt = new Date(y, m - 1, d + 7);
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            }
+            if (frequency === 'yearly') {
+                const nextY = y + 1;
+                const maxDay = new Date(nextY, m, 0).getDate();
+                return `${nextY}-${String(m).padStart(2, '0')}-${String(Math.min(d, maxDay)).padStart(2, '0')}`;
+            }
+            // 預設 monthly：保留原本扣款日（若下個月無該日如 31 號則自動對齊月底）
+            let nextY = y;
+            let nextM = m + 1;
+            if (nextM > 12) {
+                nextM = 1;
+                nextY += 1;
+            }
+            const maxDay = new Date(nextY, nextM, 0).getDate();
+            return `${nextY}-${String(nextM).padStart(2, '0')}-${String(Math.min(d, maxDay)).padStart(2, '0')}`;
+        }
+
+        function processDueRecurringExpenses(silent = false) {
+            if (!Array.isArray(recurringExpenses) || recurringExpenses.length === 0) {
+                updateRecurringBadge();
+                return 0;
+            }
+
+            const todayStr = getTodayLocalDateString();
+            let autoLoggedCount = 0;
+
+            recurringExpenses.forEach(rule => {
+                if (!rule.active) return;
+                let guard = 0;
+                while (rule.nextDate && rule.nextDate <= todayStr && guard < 36) {
+                    const dueDate = rule.nextDate;
+                    transactions.unshift({
+                        id: 'rec_tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        amount: Number(rule.amount),
+                        categoryId: rule.categoryId || 'housing',
+                        date: dueDate,
+                        company: rule.company || '',
+                        note: rule.note ? `🔁 ${rule.note}` : `🔁 ${rule.company || getCategoryName(rule.categoryId)}`,
+                        timestamp: Date.now()
+                    });
+                    rule.nextDate = advanceRecurringDate(dueDate, rule.frequency || 'monthly');
+                    autoLoggedCount += 1;
+                    guard += 1;
+                }
+            });
+
+            updateRecurringBadge();
+
+            if (autoLoggedCount > 0) {
+                saveData();
+                if (!silent) {
+                    showToast(t('toastRecurringAutoLogged', autoLoggedCount), '🔁');
+                }
+            }
+            return autoLoggedCount;
+        }
+
+        function updateRecurringBadge() {
+            if (!recurringCountBadge) return;
+            const activeCount = recurringExpenses.filter(r => r.active).length;
+            if (activeCount > 0) {
+                recurringCountBadge.textContent = activeCount;
+                recurringCountBadge.classList.remove('hidden');
+            } else {
+                recurringCountBadge.classList.add('hidden');
+            }
+        }
+
+        function renderRecurringCategoryOptions() {
+            if (!recCategorySelect) return;
+            const prev = recCategorySelect.value || 'housing';
+            recCategorySelect.innerHTML = '';
+            getAllCategories().forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat.id;
+                opt.textContent = `${cat.emoji} ${getCategoryName(cat.id)}`;
+                recCategorySelect.appendChild(opt);
+            });
+            const hasPrev = Array.from(recCategorySelect.options).some(o => o.value === prev);
+            recCategorySelect.value = hasPrev ? prev : 'housing';
+        }
+
+        function getFrequencyLabel(freq) {
+            if (freq === 'weekly') return t('freqWeekly');
+            if (freq === 'yearly') return t('freqYearly');
+            return t('freqMonthly');
+        }
+
+        function renderRecurringList() {
+            if (!recurringListContainer) return;
+            updateRecurringBadge();
+            recurringListContainer.innerHTML = '';
+
+            if (recurringExpenses.length === 0) {
+                recurringListContainer.innerHTML = `<div class="py-6 text-center text-xs sm:text-sm text-gray-400 bg-gray-50 rounded-2xl border border-dashed border-gray-200">${escapeHTML(t('emptyRecurringText'))}</div>`;
+                return;
+            }
+
+            recurringExpenses.forEach(rule => {
+                const cat = getCategoryById(rule.categoryId);
+                const catName = getCategoryName(cat.id);
+                const freqText = getFrequencyLabel(rule.frequency);
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border transition flex items-center justify-between gap-2 ${
+                    rule.active ? 'bg-white border-gray-200' : 'bg-gray-50 border-gray-200 opacity-65'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div class="w-10 h-10 rounded-xl ${cat.bgLight} flex items-center justify-center text-lg shrink-0">
+                            ${cat.emoji}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-sm text-gray-800 truncate">${escapeHTML(rule.company || catName)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHTML(freqText)}</span>
+                                ${!rule.active ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">${escapeHTML(t('recPausedBadge'))}</span>` : ''}
+                            </div>
+                            <div class="text-xs text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span class="font-extrabold text-gray-800">RM ${formatAmount(rule.amount)}</span>
+                                <span>· ${escapeHTML(t('recNextDueTag', rule.nextDate))}</span>
+                                ${rule.note ? `<span class="truncate max-w-[120px]">· ${escapeHTML(rule.note)}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="rec-now-btn px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold rounded-lg transition cursor-pointer" title="${t('recTriggerNowBtn')}">
+                            ＋${t('recTriggerNowBtn')}
+                        </button>
+                        <button type="button" class="rec-toggle-btn w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs flex items-center justify-center transition cursor-pointer" title="Pause / Resume">
+                            ${rule.active ? '⏸️' : '▶️'}
+                        </button>
+                        <button type="button" class="rec-del-btn w-7 h-7 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 text-xs flex items-center justify-center transition cursor-pointer" title="Delete">
+                            ✕
+                        </button>
+                    </div>
+                `;
+
+                // 立即手動入帳一筆（並將下次扣款日推進一個週期）
+                card.querySelector('.rec-now-btn').addEventListener('click', () => {
+                    const todayStr = getTodayLocalDateString();
+                    transactions.unshift({
+                        id: 'rec_manual_' + Date.now(),
+                        amount: Number(rule.amount),
+                        categoryId: rule.categoryId || 'housing',
+                        date: todayStr,
+                        company: rule.company || '',
+                        note: rule.note ? `🔁 ${rule.note}` : `🔁 ${rule.company || catName}`,
+                        timestamp: Date.now()
+                    });
+                    if (rule.nextDate && rule.nextDate <= todayStr) {
+                        rule.nextDate = advanceRecurringDate(rule.nextDate, rule.frequency || 'monthly');
+                    }
+                    if (filterMode === 'day') {
+                        selectedDayKey = todayStr;
+                    } else if (filterMode === 'month') {
+                        selectedMonthKey = todayStr.slice(0, 7);
+                    }
+                    saveData();
+                    updateUI();
+                    renderRecurringList();
+                    showToast(t('toastRecurringTriggered', rule.company || catName, formatAmount(rule.amount)), '🔁');
+                });
+
+                // 暫停 / 恢復自動扣款
+                card.querySelector('.rec-toggle-btn').addEventListener('click', () => {
+                    rule.active = !rule.active;
+                    if (rule.active) {
+                        processDueRecurringExpenses(false);
+                    }
+                    saveData();
+                    updateUI();
+                    renderRecurringList();
+                });
+
+                // 刪除該週期規則
+                card.querySelector('.rec-del-btn').addEventListener('click', () => {
+                    recurringExpenses = recurringExpenses.filter(r => r.id !== rule.id);
+                    saveData();
+                    renderRecurringList();
+                    showToast(t('toastRecurringDeleted'), '🗑️');
+                });
+
+                recurringListContainer.appendChild(card);
+            });
+        }
+
+        function openRecurringModal() {
+            renderRecurringCategoryOptions();
+            if (!recNextDateInput.value) {
+                recNextDateInput.value = getTodayLocalDateString();
+            }
+            renderRecurringList();
+            recurringModal.classList.remove('hidden');
+            setTimeout(() => {
+                recurringModal.classList.remove('opacity-0');
+                recurringModalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeRecurringModal() {
+            recurringModal.classList.add('opacity-0');
+            recurringModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                recurringModal.classList.add('hidden');
+            }, 200);
+        }
+
+        addRecurringForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const amount = parseCentsInputToNumber(recAmountInput.value);
+            if (isNaN(amount) || amount <= 0) {
+                showToast(t('toastInvalidAmount'), '⚠️');
+                recAmountInput.focus();
+                return;
+            }
+
+            const company = recCompanyInput.value.trim();
+            const note = recNoteInput.value.trim();
+            const categoryId = recCategorySelect.value || 'housing';
+            const frequency = recFrequencySelect.value || 'monthly';
+            const nextDate = recNextDateInput.value || getTodayLocalDateString();
+
+            const newRule = {
+                id: 'rec_' + Date.now(),
+                amount,
+                categoryId,
+                company,
+                note,
+                frequency,
+                nextDate,
+                active: true
+            };
+
+            recurringExpenses.unshift(newRule);
+            recAmountInput.value = '';
+            recCompanyInput.value = '';
+            recNoteInput.value = '';
+
+            // 若設定的下次扣款日為今天或過去日期，立即自動入帳並推進至下期
+            processDueRecurringExpenses(true);
+            saveData();
+            updateUI();
+            renderRecurringList();
+            showToast(t('toastRecurringAdded', company || getCategoryName(categoryId)), '🔁');
+        });
+
+        recurringBtn.addEventListener('click', openRecurringModal);
+        recurringCloseTopBtn.addEventListener('click', closeRecurringModal);
+        recurringModal.addEventListener('click', (e) => {
+            if (e.target === recurringModal) closeRecurringModal();
         });
 
         manageAccountsBtn.addEventListener('click', openAccountsModal);
@@ -2129,6 +2601,21 @@
                 ? t('userAppTitle', activeAccName)
                 : t('appTitle');
             document.getElementById('manageAccountsBtnText').textContent = t('manageAccountsBtn');
+            document.getElementById('recurringBtnText').textContent = t('recurringBtn');
+            document.getElementById('recurringModalTitle').textContent = t('recurringModalTitle');
+            document.getElementById('recurringModalDesc').textContent = t('recurringModalDesc');
+            document.getElementById('addRecurringSectionTitle').textContent = t('addRecurringSectionTitle');
+            recCompanyInput.placeholder = t('recCompanyPlaceholder');
+            recNoteInput.placeholder = t('recNotePlaceholder');
+            if (recFrequencySelect && recFrequencySelect.options.length >= 3) {
+                recFrequencySelect.options[0].textContent = t('freqMonthly');
+                recFrequencySelect.options[1].textContent = t('freqWeekly');
+                recFrequencySelect.options[2].textContent = t('freqYearly');
+            }
+            document.getElementById('recNextDateLabel').textContent = t('recNextDateLabel');
+            document.getElementById('addRecurringSubmitBtn').textContent = t('addRecurringSubmitBtn');
+            renderRecurringCategoryOptions();
+            updateRecurringBadge();
             document.getElementById('quickAddAccountText').textContent = t('quickAddAccount');
             document.getElementById('accountsModalTitle').textContent = t('accountsModalTitle');
             document.getElementById('accountsModalDesc').textContent = t('accountsModalDesc');
@@ -2140,6 +2627,8 @@
             document.getElementById('setBudgetBtnText').textContent = t('setBudgetBtn');
             document.getElementById('clearAllBtnText').textContent = t('clearAllBtn');
             document.getElementById('totalExpenseLabel').textContent = t('totalExpenseLabel');
+            document.getElementById('toggleMonthlyHistoryText').textContent = t('toggleMonthlyHistory');
+            document.getElementById('monthlyHistoryPanelTitle').textContent = t('monthlyHistoryPanelTitle');
             document.getElementById('overBudgetBadge').textContent = t('overBudgetBadge');
             document.getElementById('monthlyBudgetLabel').textContent = t('monthlyBudgetLabel');
 
@@ -2160,6 +2649,7 @@
             document.getElementById('chartTitle').innerHTML = `<span class="w-2 h-5 bg-purple-600 rounded-full inline-block"></span>${t('chartTitle')}`;
             periodBtns.forEach(btn => {
                 const p = btn.dataset.period;
+                if (p === 'day') btn.textContent = t('periodDay');
                 if (p === 'month') btn.textContent = t('periodMonth');
                 if (p === 'year') btn.textContent = t('periodYear');
                 if (p === 'all') btn.textContent = t('periodAll');
@@ -2169,6 +2659,8 @@
 
             document.getElementById('historyTitle').innerHTML = `<span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>${t('historyTitle')}`;
             document.getElementById('exportExcelBtnText').textContent = t('exportExcelBtn');
+            if (searchTxInput) searchTxInput.placeholder = t('searchPlaceholder');
+            renderSearchCategoryOptions();
             document.getElementById('emptyListText').textContent = t('emptyListText');
 
             document.getElementById('budgetModalTitle').textContent = t('budgetModalTitle');
@@ -2230,8 +2722,17 @@
         });
 
         // ==========================================
-        // 6. 時間維度篩選與翻頁邏輯 (按月 / 按年 / 全部)
+        // 6. 時間維度篩選與翻頁邏輯 (按日 / 按月 / 按年 / 全部)
         // ==========================================
+        function shiftDayKey(dayKey, delta) {
+            const [yStr, mStr, dStr] = dayKey.split('-');
+            const dt = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1, parseInt(dStr, 10) + delta);
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const d = String(dt.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
         function shiftMonthKey(monthKey, delta) {
             const [yStr, mStr] = monthKey.split('-');
             let y = parseInt(yStr, 10);
@@ -2246,6 +2747,9 @@
         }
 
         function getFilteredTransactions() {
+            if (filterMode === 'day') {
+                return transactions.filter(tx => getTxDateStr(tx) === selectedDayKey);
+            }
             if (filterMode === 'month') {
                 return transactions.filter(tx => getTxDateStr(tx).startsWith(selectedMonthKey));
             }
@@ -2255,17 +2759,88 @@
             return [...transactions];
         }
 
+        function renderSearchCategoryOptions() {
+            if (!searchCategoryFilter) return;
+            const prevVal = searchCategoryId || 'all';
+            searchCategoryFilter.innerHTML = `<option value="all">${escapeHTML(t('filterAllCategories'))}</option>`;
+            getAllCategories().forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat.id;
+                opt.textContent = `${cat.emoji} ${getCategoryName(cat.id)}`;
+                searchCategoryFilter.appendChild(opt);
+            });
+            const exists = Array.from(searchCategoryFilter.options).some(o => o.value === prevVal);
+            searchCategoryId = exists ? prevVal : 'all';
+            searchCategoryFilter.value = searchCategoryId;
+        }
+
+        function getSearchedAndFilteredTransactions() {
+            const periodTx = getFilteredTransactions();
+            const q = searchQuery.trim().toLowerCase();
+            return periodTx.filter(tx => {
+                if (searchCategoryId !== 'all' && tx.categoryId !== searchCategoryId) {
+                    return false;
+                }
+                if (!q) return true;
+                const company = getTransactionCompany(tx).toLowerCase();
+                const note = getTransactionNote(tx).toLowerCase();
+                const catName = getCategoryName(tx.categoryId).toLowerCase();
+                const dateStr = getTxDateStr(tx).toLowerCase();
+                const amtPlain = Number(tx.amount || 0).toFixed(2);
+                const amtFormatted = formatAmount(tx.amount).toLowerCase();
+                return (
+                    company.includes(q) ||
+                    note.includes(q) ||
+                    catName.includes(q) ||
+                    dateStr.includes(q) ||
+                    amtPlain.includes(q) ||
+                    amtFormatted.includes(q)
+                );
+            });
+        }
+
+        if (searchTxInput) {
+            searchTxInput.addEventListener('input', () => {
+                searchQuery = searchTxInput.value;
+                if (clearSearchTxBtn) {
+                    clearSearchTxBtn.classList.toggle('hidden', !searchQuery);
+                }
+                updateUI();
+            });
+        }
+
+        if (clearSearchTxBtn) {
+            clearSearchTxBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchTxInput.value = '';
+                clearSearchTxBtn.classList.add('hidden');
+                searchTxInput.focus();
+                updateUI();
+            });
+        }
+
+        if (searchCategoryFilter) {
+            searchCategoryFilter.addEventListener('change', () => {
+                searchCategoryId = searchCategoryFilter.value;
+                updateUI();
+            });
+        }
+
         function updatePeriodControlsUI() {
             periodBtns.forEach(btn => {
                 const isActive = btn.dataset.period === filterMode;
-                btn.className = `period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                btn.className = `period-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     isActive
                         ? 'bg-white text-indigo-700 shadow-xs'
                         : 'text-gray-500 hover:text-gray-800'
                 }`;
             });
 
-            if (filterMode === 'month') {
+            if (filterMode === 'day') {
+                prevPeriodBtn.classList.remove('invisible');
+                nextPeriodBtn.classList.remove('invisible');
+                currentPeriodDisplay.textContent = selectedDayKey;
+            } else if (filterMode === 'month') {
                 prevPeriodBtn.classList.remove('invisible');
                 nextPeriodBtn.classList.remove('invisible');
                 currentPeriodDisplay.textContent = selectedMonthKey;
@@ -2288,7 +2863,9 @@
         });
 
         prevPeriodBtn.addEventListener('click', () => {
-            if (filterMode === 'month') {
+            if (filterMode === 'day') {
+                selectedDayKey = shiftDayKey(selectedDayKey, -1);
+            } else if (filterMode === 'month') {
                 selectedMonthKey = shiftMonthKey(selectedMonthKey, -1);
             } else if (filterMode === 'year') {
                 selectedYearKey = shiftYearKey(selectedYearKey, -1);
@@ -2297,7 +2874,9 @@
         });
 
         nextPeriodBtn.addEventListener('click', () => {
-            if (filterMode === 'month') {
+            if (filterMode === 'day') {
+                selectedDayKey = shiftDayKey(selectedDayKey, 1);
+            } else if (filterMode === 'month') {
                 selectedMonthKey = shiftMonthKey(selectedMonthKey, 1);
             } else if (filterMode === 'year') {
                 selectedYearKey = shiftYearKey(selectedYearKey, 1);
@@ -2353,6 +2932,8 @@
             closeCustomCategoryBox();
             renderCategoryButtons();
             renderEditCategoryButtons();
+            renderSearchCategoryOptions();
+            renderRecurringCategoryOptions();
             showToast(t('toastCategoryAdded', rawName), newCat.emoji);
         }
 
@@ -2682,7 +3263,9 @@
 
                     transactions.unshift(newTransaction);
                     selectedCategoryId = finalCatId;
-                    if (filterMode === 'month') {
+                    if (filterMode === 'day') {
+                        selectedDayKey = extractedDate;
+                    } else if (filterMode === 'month') {
                         selectedMonthKey = extractedDate.slice(0, 7);
                     } else if (filterMode === 'year') {
                         selectedYearKey = extractedDate.slice(0, 4);
@@ -2731,7 +3314,9 @@
             };
 
             transactions.unshift(newTransaction);
-            if (filterMode === 'month') {
+            if (filterMode === 'day') {
+                selectedDayKey = dateStr;
+            } else if (filterMode === 'month') {
                 selectedMonthKey = dateStr.slice(0, 7);
             } else if (filterMode === 'year') {
                 selectedYearKey = dateStr.slice(0, 4);
@@ -2845,7 +3430,9 @@
                     noteKey: undefined
                 };
 
-                if (filterMode === 'month') {
+                if (filterMode === 'day') {
+                    selectedDayKey = updatedDate;
+                } else if (filterMode === 'month') {
                     selectedMonthKey = updatedDate.slice(0, 7);
                 } else if (filterMode === 'year') {
                     selectedYearKey = updatedDate.slice(0, 4);
@@ -2871,10 +3458,23 @@
             updatePeriodControlsUI();
             const filteredTx = getFilteredTransactions();
 
-            const currentMonthPrefix = getCurrentMonthKey();
+            // 若目前為「按日」或「按月」檢視模式，頂部看板同步計算該所屬月份的總支出與每月預算；否則顯示系統當月
+            const targetBudgetMonth = (filterMode === 'day' && selectedDayKey)
+                ? selectedDayKey.slice(0, 7)
+                : ((filterMode === 'month' && selectedMonthKey) ? selectedMonthKey : getCurrentMonthKey());
+
+            const totalExpenseLabelEl = document.getElementById('totalExpenseLabel');
+            if (totalExpenseLabelEl) {
+                totalExpenseLabelEl.textContent = (targetBudgetMonth === getCurrentMonthKey())
+                    ? t('totalExpenseLabel')
+                    : t('selectedMonthExpenseLabel', targetBudgetMonth);
+            }
+
             const currentMonthTotal = transactions
-                .filter(item => getTxDateStr(item).startsWith(currentMonthPrefix))
+                .filter(item => getTxDateStr(item).startsWith(targetBudgetMonth))
                 .reduce((sum, item) => sum + item.amount, 0);
+
+            renderMonthlyHistoryList(targetBudgetMonth);
 
             totalAmountDisplay.textContent = formatAmount(currentMonthTotal);
             budgetAmountDisplay.textContent = formatAmount(monthlyBudget);
@@ -2906,19 +3506,22 @@
 
             const periodSum = filteredTx.reduce((sum, item) => sum + item.amount, 0);
             periodTotalAmount.textContent = formatAmount(periodSum);
-            recordCountBadge.textContent = t('recordCount', filteredTx.length);
+
+            const searchedTx = getSearchedAndFilteredTransactions();
+            const isSearching = Boolean(searchQuery.trim() || searchCategoryId !== 'all');
+            recordCountBadge.textContent = t('recordCount', searchedTx.length);
 
             if (filteredTx.length === 0) {
                 chartContainerWrapper.classList.add('hidden');
                 emptyChartState.classList.remove('hidden');
                 emptyListState.classList.remove('hidden');
+                document.getElementById('emptyListText').textContent = t('emptyListText');
                 transactionList.innerHTML = '';
                 return;
             }
 
             chartContainerWrapper.classList.remove('hidden');
             emptyChartState.classList.add('hidden');
-            emptyListState.classList.add('hidden');
 
             const categoryTotals = {};
             getAllCategories().forEach(c => categoryTotals[c.id] = 0);
@@ -2942,7 +3545,93 @@
 
             renderPieChart(activeCategories);
             renderCategoryBreakdown(activeCategories);
-            renderTransactionList(filteredTx);
+
+            if (searchedTx.length === 0) {
+                emptyListState.classList.remove('hidden');
+                document.getElementById('emptyListText').textContent = isSearching ? t('emptySearchListText') : t('emptyListText');
+                transactionList.innerHTML = '';
+            } else {
+                emptyListState.classList.add('hidden');
+                renderTransactionList(searchedTx);
+            }
+        }
+
+        function renderMonthlyHistoryList(activeMonthKey) {
+            if (!monthlyHistoryList) return;
+            const monthTotalsMap = {};
+            const monthCountsMap = {};
+
+            transactions.forEach(item => {
+                const mKey = getTxDateStr(item).slice(0, 7);
+                if (!mKey || mKey.length !== 7) return;
+                monthTotalsMap[mKey] = (monthTotalsMap[mKey] || 0) + (Number(item.amount) || 0);
+                monthCountsMap[mKey] = (monthCountsMap[mKey] || 0) + 1;
+            });
+
+            // 確保系統當月也包含在列表中，方便快速切回本月
+            const curM = getCurrentMonthKey();
+            if (monthTotalsMap[curM] === undefined) {
+                monthTotalsMap[curM] = 0;
+                monthCountsMap[curM] = 0;
+            }
+
+            const sortedMonths = Object.keys(monthTotalsMap).sort((a, b) => b.localeCompare(a));
+            monthlyHistoryList.innerHTML = '';
+
+            if (sortedMonths.length === 0) {
+                monthlyHistoryList.innerHTML = `<div class="text-xs text-white/75 py-2 text-center">${escapeHTML(t('noMonthlyHistoryText'))}</div>`;
+                return;
+            }
+
+            sortedMonths.forEach(mKey => {
+                const sum = monthTotalsMap[mKey] || 0;
+                const count = monthCountsMap[mKey] || 0;
+                const isSelected = mKey === activeMonthKey;
+                const isOver = monthlyBudget > 0 && sum > monthlyBudget;
+                const pct = monthlyBudget > 0 ? Math.min((sum / monthlyBudget) * 100, 100) : 0;
+
+                const rowBtn = document.createElement('button');
+                rowBtn.type = 'button';
+                rowBtn.className = `w-full text-left px-3 py-2 rounded-xl transition flex items-center justify-between gap-2 cursor-pointer ${
+                    isSelected
+                        ? 'bg-white text-indigo-900 shadow-xs font-bold'
+                        : 'bg-white/10 hover:bg-white/20 text-white'
+                }`;
+
+                rowBtn.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-xs sm:text-sm font-extrabold tracking-tight">${escapeHTML(mKey)}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full ${isSelected ? 'bg-indigo-100 text-indigo-700' : 'bg-black/20 text-white/85'}">${escapeHTML(t('recordCount', count))}</span>
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <div class="hidden sm:block w-20 h-1.5 rounded-full overflow-hidden ${isSelected ? 'bg-gray-200' : 'bg-black/25'}">
+                            <div class="h-full rounded-full ${isOver ? 'bg-red-500' : 'bg-emerald-400'}" style="width: ${pct}%"></div>
+                        </div>
+                        <span class="text-xs sm:text-sm font-extrabold ${isOver ? (isSelected ? 'text-red-600' : 'text-yellow-200') : ''}">RM ${formatAmount(sum)}</span>
+                    </div>
+                `;
+
+                rowBtn.addEventListener('click', () => {
+                    filterMode = 'month';
+                    selectedMonthKey = mKey;
+                    updateUI();
+                });
+
+                monthlyHistoryList.appendChild(rowBtn);
+            });
+        }
+
+        if (toggleMonthlyHistoryBtn) {
+            toggleMonthlyHistoryBtn.addEventListener('click', () => {
+                const isHidden = monthlyHistoryPanel.classList.contains('hidden');
+                if (isHidden) {
+                    monthlyHistoryPanel.classList.remove('hidden');
+                    if (toggleMonthlyHistoryArrow) toggleMonthlyHistoryArrow.style.transform = 'rotate(180deg)';
+                } else {
+                    monthlyHistoryPanel.classList.add('hidden');
+                    if (toggleMonthlyHistoryArrow) toggleMonthlyHistoryArrow.style.transform = 'rotate(0deg)';
+                }
+            });
         }
 
         function renderPieChart(activeCategories) {
@@ -3095,7 +3784,7 @@
         // 11. 匯出 Excel 功能 (A1:No, B1:日期, C1:公司名字, D1:類別, E1:金額, F1:注)
         // ==========================================
         function exportTransactionsToExcel() {
-            const filteredTx = getFilteredTransactions();
+            const filteredTx = getSearchedAndFilteredTransactions();
             if (!filteredTx || filteredTx.length === 0) {
                 showToast(t('toastNoDataToExport'), '⚠️');
                 return;
@@ -3154,7 +3843,9 @@
 
             const activeAcc = getActiveAccount();
             const safeAccName = (activeAcc ? getAccountDisplayName(activeAcc) : 'Account').replace(/[/\\?%*:|"<>]/g, '_');
-            const periodTag = filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All');
+            const periodTag = filterMode === 'day'
+                ? selectedDayKey
+                : (filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All'));
             const fileName = `${safeAccName}_${periodTag}_${getTodayLocalDateString()}.xlsx`;
 
             XLSX.writeFile(workbook, fileName);
@@ -3387,6 +4078,8 @@
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
             dateInput.value = getTodayLocalDateString();
+            recNextDateInput.value = getTodayLocalDateString();
+            selectedDayKey = getTodayLocalDateString();
             selectedMonthKey = getCurrentMonthKey();
             selectedYearKey = getCurrentYearKey();
 
@@ -3394,8 +4087,10 @@
             attachAutoCentsFormatter(amountInput);
             attachAutoCentsFormatter(editAmountInput);
             attachAutoCentsFormatter(budgetInput);
+            attachAutoCentsFormatter(recAmountInput);
 
             loadData();
+            processDueRecurringExpenses(false);
             applyLanguageUI();
 
             // 若之前已開啟自動雲端同步但 Token 過期，嘗試背景靜默恢復授權
