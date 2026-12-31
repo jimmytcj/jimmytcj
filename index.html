@@ -995,52 +995,186 @@
         // Google Drive 雲端設定狀態
         const CLIENT_ID = '443081336342-u68eg4pneeumv0g66clegtkhfdbqiop8.apps.googleusercontent.com';
         const DRIVE_BACKUP_FILENAME = 'smart_expense_backup.json';
+        const LEGACY_DRIVE_BACKUP_FILENAME = 'expense_tracker_accounts_backup.json';
         let googleClientId = CLIENT_ID;
         let driveFolderName = '智慧記帳本_發票備份';
         let driveAccessToken = null;
         let driveTokenExpiresAt = 0;
         let driveFolderId = null;
-        let driveSyncAccountsEnabled = false; // 預設關閉自動背景同步，避免每次重開自動彈出登入；需要時可手動點擊備份/還原或開啟自動同步
-        let driveLastAccountSyncTime = null;
-        let driveAccountSyncTimer = null;
+        let driveSyncAccountsEnabled = false;
+        let driveLastAccountSyncTime = '';
+        let driveSyncDebounceTimer = null;
 
+        // 儲存鍵值
         const STORAGE_KEY_ACCOUNTS = 'smart_expense_tracker_accounts_v1';
-        const STORAGE_KEY_ACTIVE_ACC = 'smart_expense_tracker_active_acc_v1';
-        const STORAGE_KEY_CUSTOM_CATS = 'smart_expense_tracker_custom_cats_v1';
-        const STORAGE_KEY_DRIVE_CFG = 'smart_expense_tracker_drive_cfg_v1';
-        const STORAGE_KEY_DATA = 'smart_expense_tracker_data_v1';
-        const STORAGE_KEY_BUDGET = 'smart_expense_tracker_budget_v1';
+        const STORAGE_KEY_ACTIVE_ACC = 'smart_expense_tracker_active_account_v1';
+        const STORAGE_KEY_CUSTOM_CATS = 'smart_expense_tracker_custom_categories_v1';
+        const STORAGE_KEY_TRANSACTIONS = 'smart_expense_tracker_transactions_v1';
+        const STORAGE_KEY_BUDGET = 'smart_expense_tracker_monthly_budget_v1';
         const STORAGE_KEY_LANG = 'smart_expense_tracker_lang_v1';
+        const STORAGE_KEY_DRIVE_CFG = 'smart_expense_tracker_drive_cfg_v1';
 
+        // DOM 元素參照
+        const headerBanner = document.getElementById('headerBanner');
+        const langBtns = document.querySelectorAll('.lang-btn');
+        const periodBtns = document.querySelectorAll('.period-btn');
+        const accountSwitcherBar = document.getElementById('accountSwitcherBar');
+        const manageAccountsBtn = document.getElementById('manageAccountsBtn');
+        const quickAddAccountBtn = document.getElementById('quickAddAccountBtn');
+        const accountsModal = document.getElementById('accountsModal');
+        const accountsModalContent = document.getElementById('accountsModalContent');
+        const accountsCloseTopBtn = document.getElementById('accountsCloseTopBtn');
+        const accountsListContainer = document.getElementById('accountsListContainer');
+        const addAccountForm = document.getElementById('addAccountForm');
+        const newAccountAvatar = document.getElementById('newAccountAvatar');
+        const newAccountNameInput = document.getElementById('newAccountNameInput');
+        const newAccountBudgetInput = document.getElementById('newAccountBudgetInput');
+
+        const expenseForm = document.getElementById('expenseForm');
+        const amountInput = document.getElementById('amountInput');
+        const dateInput = document.getElementById('dateInput');
+        const companyInput = document.getElementById('companyInput');
+        const noteInput = document.getElementById('noteInput');
+        const categoryGrid = document.getElementById('categoryGrid');
+        const customCategoryBox = document.getElementById('customCategoryBox');
+        const newCategoryEmoji = document.getElementById('newCategoryEmoji');
+        const newCategoryNameInput = document.getElementById('newCategoryNameInput');
+        const saveNewCategoryBtn = document.getElementById('saveNewCategoryBtn');
+        const cancelNewCategoryBtn = document.getElementById('cancelNewCategoryBtn');
+
+        const scanReceiptBtn = document.getElementById('scanReceiptBtn');
+        const receiptFileInput = document.getElementById('receiptFileInput');
+        const aiScanningBanner = document.getElementById('aiScanningBanner');
+        const totalAmountDisplay = document.getElementById('totalAmountDisplay');
+        const budgetAmountDisplay = document.getElementById('budgetAmountDisplay');
+        const budgetRemainingText = document.getElementById('budgetRemainingText');
+        const budgetProgressBar = document.getElementById('budgetProgressBar');
+        const overBudgetBadge = document.getElementById('overBudgetBadge');
+        const setBudgetBtn = document.getElementById('setBudgetBtn');
+        const budgetValueTrigger = document.getElementById('budgetValueTrigger');
+        const transactionList = document.getElementById('transactionList');
+        const exportExcelBtn = document.getElementById('exportExcelBtn');
+        const recordCountBadge = document.getElementById('recordCountBadge');
+        const emptyChartState = document.getElementById('emptyChartState');
+        const chartContainerWrapper = document.getElementById('chartContainerWrapper');
+        const categoryBreakdown = document.getElementById('categoryBreakdown');
+        const emptyListState = document.getElementById('emptyListState');
+        const periodNavigator = document.getElementById('periodNavigator');
+        const prevPeriodBtn = document.getElementById('prevPeriodBtn');
+        const nextPeriodBtn = document.getElementById('nextPeriodBtn');
+        const currentPeriodDisplay = document.getElementById('currentPeriodDisplay');
+        const periodTotalAmount = document.getElementById('periodTotalAmount');
+
+        // 對話框元素
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const confirmModal = document.getElementById('confirmModal');
+        const confirmModalContent = document.getElementById('confirmModalContent');
+        const modalCancelBtn = document.getElementById('modalCancelBtn');
+        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+
+        const budgetModal = document.getElementById('budgetModal');
+        const budgetModalContent = document.getElementById('budgetModalContent');
+        const budgetInput = document.getElementById('budgetInput');
+        const budgetCancelBtn = document.getElementById('budgetCancelBtn');
+        const budgetSaveBtn = document.getElementById('budgetSaveBtn');
+
+        const editTransactionModal = document.getElementById('editTransactionModal');
+        const editTransactionModalContent = document.getElementById('editTransactionModalContent');
+        const editTransactionForm = document.getElementById('editTransactionForm');
+        const editTxIdInput = document.getElementById('editTxId');
+        const editAmountInput = document.getElementById('editAmountInput');
+        const editCategoryGrid = document.getElementById('editCategoryGrid');
+        const editDateInput = document.getElementById('editDateInput');
+        const editCompanyInput = document.getElementById('editCompanyInput');
+        const editNoteInput = document.getElementById('editNoteInput');
+        const editCloseTopBtn = document.getElementById('editCloseTopBtn');
+        const editCancelBtn = document.getElementById('editCancelBtn');
+        const editScanReceiptBtn = document.getElementById('editScanReceiptBtn');
+        const editReceiptFileInput = document.getElementById('editReceiptFileInput');
+        const editAiScanningBanner = document.getElementById('editAiScanningBanner');
+        const editReceiptStatusBadge = document.getElementById('editReceiptStatusBadge');
+        const editRemoveReceiptBtn = document.getElementById('editRemoveReceiptBtn');
+
+        const receiptPreviewModal = document.getElementById('receiptPreviewModal');
+        const receiptPreviewContent = document.getElementById('receiptPreviewContent');
+        const receiptModalTitleText = document.getElementById('receiptModalTitleText');
+        const receiptPreviewImg = document.getElementById('receiptPreviewImg');
+        const receiptPreviewPdf = document.getElementById('receiptPreviewPdf');
+        const receiptPreviewMeta = document.getElementById('receiptPreviewMeta');
+        const receiptDriveOpenLink = document.getElementById('receiptDriveOpenLink');
+        const receiptCloseBtn = document.getElementById('receiptCloseBtn');
+        const receiptBottomCloseBtn = document.getElementById('receiptBottomCloseBtn');
+
+        // Google Drive 設定視窗元素
+        const driveSettingsBtn = document.getElementById('driveSettingsBtn');
+        const driveStatusDot = document.getElementById('driveStatusDot');
+        const driveModal = document.getElementById('driveModal');
+        const driveModalContent = document.getElementById('driveModalContent');
+        const driveCloseTopBtn = document.getElementById('driveCloseTopBtn');
+        const driveCancelBtn = document.getElementById('driveCancelBtn');
+        const driveConnectBtn = document.getElementById('driveConnectBtn');
+        const driveDisconnectBtn = document.getElementById('driveDisconnectBtn');
+        const driveModalStatusDot = document.getElementById('driveModalStatusDot');
+        const driveModalStatusText = document.getElementById('driveModalStatusText');
+        const driveSyncAccountsCheckbox = document.getElementById('driveSyncAccountsCheckbox');
+        const driveLastSyncTimeText = document.getElementById('driveLastSyncTimeText');
+        const driveBackupNowBtn = document.getElementById('driveBackupNowBtn');
+        const driveRestoreNowBtn = document.getElementById('driveRestoreNowBtn');
+        const driveFolderNameInput = document.getElementById('driveFolderNameInput');
+        const googleClientIdInput = document.getElementById('googleClientIdInput');
+
+        // ==========================================
+        // 2. 輔助函式 (多語系查詢、日期、金額格式化)
+        // ==========================================
         function t(key, ...args) {
             const dict = I18N[currentLang] || I18N.zh;
-            let str = dict[key] || I18N.zh[key] || key;
-            args.forEach((arg, idx) => {
-                str = str.replace(`{${idx}}`, arg);
+            let str = dict[key] !== undefined ? dict[key] : (I18N.zh[key] || key);
+            args.forEach((arg, index) => {
+                str = str.replace(`{${index}}`, arg);
             });
             return str;
         }
 
-        function getAllCategories() {
-            const baseCats = CATEGORIES.filter(c => c.id !== 'other');
-            const otherCat = CATEGORIES.find(c => c.id === 'other');
-            return [...baseCats, ...customCategories, otherCat].filter(Boolean);
+        function formatAmount(value) {
+            const num = Number(value) || 0;
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
         }
 
-        function getCategoryById(catId) {
-            return getAllCategories().find(c => c.id === catId) || CATEGORIES.find(c => c.id === 'other') || CATEGORIES[0];
+        // 免小數點自動 Cents 輸入處理（輸入純數字時，最後兩位自動轉為 .xx）
+        function formatCentsDigitsToDisplay(rawStr) {
+            const digitsOnly = String(rawStr || '').replace(/\D/g, '');
+            if (!digitsOnly) return '';
+            const cents = parseInt(digitsOnly, 10);
+            if (isNaN(cents) || cents === 0) return '';
+            return formatAmount(cents / 100);
         }
 
-        function getCategoryName(catId) {
-            const dict = I18N[currentLang] || I18N.zh;
-            if (dict.categories && dict.categories[catId]) {
-                return dict.categories[catId];
+        function parseCentsInputToNumber(formattedStr) {
+            const digitsOnly = String(formattedStr || '').replace(/\D/g, '');
+            if (!digitsOnly) return NaN;
+            const cents = parseInt(digitsOnly, 10);
+            if (isNaN(cents) || cents <= 0) return NaN;
+            return cents / 100;
+        }
+
+        function setCentsInputFromNumber(inputEl, numValue) {
+            const num = Number(numValue) || 0;
+            if (num <= 0) {
+                inputEl.value = '';
+                return;
             }
-            const customCat = customCategories.find(c => c.id === catId);
-            if (customCat && customCat.name) {
-                return customCat.name;
-            }
-            return (I18N.zh.categories && I18N.zh.categories[catId]) || catId;
+            const cents = Math.round(num * 100);
+            inputEl.value = formatAmount(cents / 100);
+        }
+
+        function attachAutoCentsFormatter(inputEl) {
+            if (!inputEl) return;
+            inputEl.addEventListener('input', () => {
+                inputEl.value = formatCentsDigitsToDisplay(inputEl.value);
+            });
         }
 
         function getTodayLocalDateString() {
@@ -1056,222 +1190,62 @@
         }
 
         function getCurrentYearKey() {
-            return String(new Date().getFullYear());
+            return getTodayLocalDateString().slice(0, 4);
         }
 
         function getTxDateStr(tx) {
-            if (tx && tx.date && /^\d{4}-\d{2}-\d{2}$/.test(tx.date)) {
+            if (tx && typeof tx.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(tx.date)) {
                 return tx.date;
             }
             if (tx && tx.timestamp) {
                 const d = new Date(tx.timestamp);
-                if (!isNaN(d.getTime())) {
-                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                }
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
             }
             return getTodayLocalDateString();
         }
 
-        function getTransactionNote(tx) {
-            if (tx.noteKey) {
+        function getAllCategories() {
+            return [...CATEGORIES, ...customCategories];
+        }
+
+        function getCategoryById(id) {
+            return getAllCategories().find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+        }
+
+        function getCategoryName(catId) {
+            const customCat = customCategories.find(c => c.id === catId);
+            if (customCat) return customCat.name;
+            const dict = I18N[currentLang] || I18N.zh;
+            return dict.categories[catId] || I18N.zh.categories[catId] || catId;
+        }
+
+        function getTransactionNote(item) {
+            if (item.noteKey) {
                 const dict = I18N[currentLang] || I18N.zh;
-                return (dict.sampleNotes && dict.sampleNotes[tx.noteKey]) || tx.note || '';
+                return dict.sampleNotes[item.noteKey] || I18N.zh.sampleNotes[item.noteKey] || '';
             }
-            return tx.note || '';
+            return item.note || '';
         }
 
-        function getTransactionCompany(tx) {
-            if (tx.companyKey) {
+        function getTransactionCompany(item) {
+            if (item.companyKey) {
                 const dict = I18N[currentLang] || I18N.zh;
-                return (dict.sampleCompanies && dict.sampleCompanies[tx.companyKey]) || tx.company || '';
+                return dict.sampleCompanies[item.companyKey] || I18N.zh.sampleCompanies[item.companyKey] || '';
             }
-            return tx.company || '';
-        }
-
-        // 統一金額格式化為 x,xxx.xx (千分位逗號 + 固定兩位小數)
-        function formatAmount(value) {
-            const num = Number(value) || 0;
-            return num.toLocaleString('en-MY', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-        }
-
-        // 自動分位（Cents）金額輸入處理：免輸入小數點，第1、2位自動為 cents（如輸入 1234 -> 12.34）
-        function parseCentsInputToNumber(rawStr) {
-            const digitsOnly = String(rawStr || '').replace(/\D/g, '');
-            if (!digitsOnly) return 0;
-            return parseInt(digitsOnly, 10) / 100;
-        }
-
-        function setCentsInputFromNumber(inputEl, amountNum) {
-            if (!inputEl) return;
-            const num = Number(amountNum);
-            if (!num || num <= 0) {
-                inputEl.value = '';
-                return;
-            }
-            inputEl.value = formatAmount(Math.round(num * 100) / 100);
-        }
-
-        function attachAutoCentsFormatter(inputEl) {
-            if (!inputEl) return;
-            inputEl.addEventListener('input', () => {
-                const digitsOnly = inputEl.value.replace(/\D/g, '');
-                if (!digitsOnly) {
-                    inputEl.value = '';
-                    return;
-                }
-                const centsInt = parseInt(digitsOnly, 10);
-                if (centsInt === 0) {
-                    inputEl.value = '';
-                    return;
-                }
-                inputEl.value = formatAmount(centsInt / 100);
-            });
-        }
-
-        // ==========================================
-        // 2. DOM 元素參照
-        // ==========================================
-        const headerBanner = document.getElementById('headerBanner');
-        const overBudgetBadge = document.getElementById('overBudgetBadge');
-        const totalAmountDisplay = document.getElementById('totalAmountDisplay');
-        const budgetAmountDisplay = document.getElementById('budgetAmountDisplay');
-        const budgetRemainingText = document.getElementById('budgetRemainingText');
-        const budgetProgressBar = document.getElementById('budgetProgressBar');
-        const setBudgetBtn = document.getElementById('setBudgetBtn');
-        const budgetValueTrigger = document.getElementById('budgetValueTrigger');
-        const manageAccountsBtn = document.getElementById('manageAccountsBtn');
-        const accountSwitcherBar = document.getElementById('accountSwitcherBar');
-        const quickAddAccountBtn = document.getElementById('quickAddAccountBtn');
-
-        const expenseForm = document.getElementById('expenseForm');
-        const amountInput = document.getElementById('amountInput');
-        const dateInput = document.getElementById('dateInput');
-        const companyInput = document.getElementById('companyInput');
-        const noteInput = document.getElementById('noteInput');
-        const categoryGrid = document.getElementById('categoryGrid');
-        const customCategoryBox = document.getElementById('customCategoryBox');
-        const newCategoryEmoji = document.getElementById('newCategoryEmoji');
-        const newCategoryNameInput = document.getElementById('newCategoryNameInput');
-        const saveNewCategoryBtn = document.getElementById('saveNewCategoryBtn');
-        const cancelNewCategoryBtn = document.getElementById('cancelNewCategoryBtn');
-        const receiptFileInput = document.getElementById('receiptFileInput');
-        const scanReceiptBtn = document.getElementById('scanReceiptBtn');
-        const aiScanningBanner = document.getElementById('aiScanningBanner');
-        const transactionList = document.getElementById('transactionList');
-        const categoryBreakdown = document.getElementById('categoryBreakdown');
-        const recordCountBadge = document.getElementById('recordCountBadge');
-        const exportExcelBtn = document.getElementById('exportExcelBtn');
-        const chartContainerWrapper = document.getElementById('chartContainerWrapper');
-        const emptyChartState = document.getElementById('emptyChartState');
-        const emptyListState = document.getElementById('emptyListState');
-        const clearAllBtn = document.getElementById('clearAllBtn');
-        const periodBtns = document.querySelectorAll('.period-btn');
-        const periodNavigator = document.getElementById('periodNavigator');
-        const prevPeriodBtn = document.getElementById('prevPeriodBtn');
-        const nextPeriodBtn = document.getElementById('nextPeriodBtn');
-        const currentPeriodDisplay = document.getElementById('currentPeriodDisplay');
-        const periodTotalAmount = document.getElementById('periodTotalAmount');
-
-        // 確認對話框元素
-        const confirmModal = document.getElementById('confirmModal');
-        const confirmModalContent = document.getElementById('confirmModalContent');
-        const modalCancelBtn = document.getElementById('modalCancelBtn');
-        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
-
-        // 預算設定對話框元素
-        const budgetModal = document.getElementById('budgetModal');
-        const budgetModalContent = document.getElementById('budgetModalContent');
-        const budgetInput = document.getElementById('budgetInput');
-        const budgetCancelBtn = document.getElementById('budgetCancelBtn');
-        const budgetSaveBtn = document.getElementById('budgetSaveBtn');
-
-        // 多帳號管理對話框元素
-        const accountsModal = document.getElementById('accountsModal');
-        const accountsModalContent = document.getElementById('accountsModalContent');
-        const accountsCloseTopBtn = document.getElementById('accountsCloseTopBtn');
-        const accountsListContainer = document.getElementById('accountsListContainer');
-        const addAccountForm = document.getElementById('addAccountForm');
-        const newAccountAvatar = document.getElementById('newAccountAvatar');
-        const newAccountNameInput = document.getElementById('newAccountNameInput');
-        const newAccountBudgetInput = document.getElementById('newAccountBudgetInput');
-
-        // Google Drive 設定對話框元素
-        const driveSettingsBtn = document.getElementById('driveSettingsBtn');
-        const driveStatusDot = document.getElementById('driveStatusDot');
-        const driveModal = document.getElementById('driveModal');
-        const driveModalContent = document.getElementById('driveModalContent');
-        const driveCloseTopBtn = document.getElementById('driveCloseTopBtn');
-        const driveCancelBtn = document.getElementById('driveCancelBtn');
-        const driveConnectBtn = document.getElementById('driveConnectBtn');
-        const driveDisconnectBtn = document.getElementById('driveDisconnectBtn');
-        const driveFolderNameInput = document.getElementById('driveFolderNameInput');
-        const googleClientIdInput = document.getElementById('googleClientIdInput');
-        const driveModalStatusDot = document.getElementById('driveModalStatusDot');
-        const driveModalStatusText = document.getElementById('driveModalStatusText');
-        const driveSyncAccountsCheckbox = document.getElementById('driveSyncAccountsCheckbox');
-        const driveLastSyncTimeText = document.getElementById('driveLastSyncTimeText');
-        const driveBackupNowBtn = document.getElementById('driveBackupNowBtn');
-        const driveRestoreNowBtn = document.getElementById('driveRestoreNowBtn');
-
-        // 編輯單筆消費對話框元素
-        const editTransactionModal = document.getElementById('editTransactionModal');
-        const editTransactionModalContent = document.getElementById('editTransactionModalContent');
-        const editTransactionForm = document.getElementById('editTransactionForm');
-        const editTxIdInput = document.getElementById('editTxId');
-        const editAmountInput = document.getElementById('editAmountInput');
-        const editCategoryGrid = document.getElementById('editCategoryGrid');
-        const editDateInput = document.getElementById('editDateInput');
-        const editCompanyInput = document.getElementById('editCompanyInput');
-        const editNoteInput = document.getElementById('editNoteInput');
-        const editCloseTopBtn = document.getElementById('editCloseTopBtn');
-        const editCancelBtn = document.getElementById('editCancelBtn');
-        const editReceiptFileInput = document.getElementById('editReceiptFileInput');
-        const editScanReceiptBtn = document.getElementById('editScanReceiptBtn');
-        const editAiScanningBanner = document.getElementById('editAiScanningBanner');
-        const editReceiptStatusBadge = document.getElementById('editReceiptStatusBadge');
-        const editRemoveReceiptBtn = document.getElementById('editRemoveReceiptBtn');
-
-        // 發票相片 / PDF 預覽對話框元素
-        const receiptPreviewModal = document.getElementById('receiptPreviewModal');
-        const receiptPreviewContent = document.getElementById('receiptPreviewContent');
-        const receiptModalTitleText = document.getElementById('receiptModalTitleText');
-        const receiptPreviewImg = document.getElementById('receiptPreviewImg');
-        const receiptPreviewPdf = document.getElementById('receiptPreviewPdf');
-        const receiptPreviewMeta = document.getElementById('receiptPreviewMeta');
-        const receiptDriveOpenLink = document.getElementById('receiptDriveOpenLink');
-        const receiptCloseBtn = document.getElementById('receiptCloseBtn');
-        const receiptBottomCloseBtn = document.getElementById('receiptBottomCloseBtn');
-
-        // 語系按鈕
-        const langBtns = document.querySelectorAll('.lang-btn');
-
-        // ==========================================
-        // 3. 初始化與資料存取
-        // ==========================================
-        function getDefaultSampleTransactions() {
-            const todayStr = getTodayLocalDateString();
-            return [
-                { id: '1', amount: 18.50, categoryId: 'food', date: todayStr, company: 'OldTown White Coffee', companyKey: 'lunch', note: '午餐與咖啡', noteKey: 'lunch', timestamp: Date.now() - 3600000 },
-                { id: '2', amount: 24.00, categoryId: 'transport', date: todayStr, company: 'Grab Malaysia', companyKey: 'grab', note: 'Grab 車資', noteKey: 'grab', timestamp: Date.now() - 7200000 },
-                { id: '3', amount: 85.90, categoryId: 'shopping', date: todayStr, company: 'Jaya Grocer', companyKey: 'groceries', note: '超市日用品', noteKey: 'groceries', timestamp: Date.now() - 86400000 }
-            ];
+            return item.company || '';
         }
 
         function getActiveAccount() {
-            let acc = accounts.find(a => a.id === activeAccountId);
-            if (!acc && accounts.length > 0) {
-                acc = accounts[0];
-                activeAccountId = acc.id;
-            }
-            return acc;
+            return accounts.find(acc => acc.id === activeAccountId) || accounts[0] || null;
         }
 
         function syncStateFromActiveAccount() {
             const acc = getActiveAccount();
             if (acc) {
+                activeAccountId = acc.id;
                 transactions = Array.isArray(acc.transactions) ? acc.transactions : [];
                 monthlyBudget = (typeof acc.monthlyBudget === 'number' && acc.monthlyBudget > 0) ? acc.monthlyBudget : 3000;
             } else {
@@ -1280,6 +1254,9 @@
             }
         }
 
+        // ==========================================
+        // 3. 初始化與資料持久化 (LocalStorage & Google Drive)
+        // ==========================================
         function loadData() {
             try {
                 const savedLang = localStorage.getItem(STORAGE_KEY_LANG);
@@ -1287,26 +1264,6 @@
                     currentLang = savedLang;
                 }
 
-                // 載入 Google Drive 設定與已保存的有效 Token（避免每次重開網頁都需重新登入）
-                const savedDriveCfg = localStorage.getItem(STORAGE_KEY_DRIVE_CFG);
-                if (savedDriveCfg) {
-                    const parsedCfg = JSON.parse(savedDriveCfg);
-                    googleClientId = (parsedCfg.clientId && parsedCfg.clientId.trim()) ? parsedCfg.clientId.trim() : CLIENT_ID;
-                    driveFolderName = parsedCfg.folderName || '智慧記帳本_發票備份';
-                    driveFolderId = parsedCfg.folderId || null;
-                    if (typeof parsedCfg.syncAccountsEnabled === 'boolean') {
-                        driveSyncAccountsEnabled = parsedCfg.syncAccountsEnabled;
-                    }
-                    driveLastAccountSyncTime = parsedCfg.lastAccountSyncTime || null;
-                    if (parsedCfg.accessToken && parsedCfg.tokenExpiresAt && Date.now() < parsedCfg.tokenExpiresAt) {
-                        driveAccessToken = parsedCfg.accessToken;
-                        driveTokenExpiresAt = parsedCfg.tokenExpiresAt;
-                    }
-                } else {
-                    googleClientId = CLIENT_ID;
-                }
-
-                // 載入自訂類別
                 const savedCustomCats = localStorage.getItem(STORAGE_KEY_CUSTOM_CATS);
                 if (savedCustomCats) {
                     const parsedCats = JSON.parse(savedCustomCats);
@@ -1315,32 +1272,39 @@
                     }
                 }
 
-                const savedAccountsRaw = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
+                const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
                 const savedActiveAccId = localStorage.getItem(STORAGE_KEY_ACTIVE_ACC);
 
-                if (savedAccountsRaw) {
-                    const parsedAccounts = JSON.parse(savedAccountsRaw);
+                if (savedAccounts) {
+                    const parsedAccounts = JSON.parse(savedAccounts);
                     if (Array.isArray(parsedAccounts) && parsedAccounts.length > 0) {
                         accounts = parsedAccounts;
-                        activeAccountId = savedActiveAccId || accounts[0].id;
                     }
                 }
 
-                // 若尚未建立多帳號結構，將舊有單一帳號資料無縫遷移至預設帳號
+                // 若尚未建立多帳號結構，將舊版單一帳本資料自動遷移至預設帳號
                 if (accounts.length === 0) {
-                    const legacySavedData = localStorage.getItem(STORAGE_KEY_DATA);
-                    const legacySavedBudget = localStorage.getItem(STORAGE_KEY_BUDGET);
+                    const legacyTxRaw = localStorage.getItem(STORAGE_KEY_TRANSACTIONS);
+                    const legacyBudgetRaw = localStorage.getItem(STORAGE_KEY_BUDGET);
                     let initialTx = [];
                     let initialBudget = 3000;
 
-                    if (legacySavedData) {
-                        initialTx = JSON.parse(legacySavedData);
-                    } else {
-                        initialTx = getDefaultSampleTransactions();
+                    if (legacyBudgetRaw) {
+                        const parsedBudget = parseFloat(legacyBudgetRaw);
+                        if (!isNaN(parsedBudget) && parsedBudget > 0) {
+                            initialBudget = parsedBudget;
+                        }
                     }
 
-                    if (legacySavedBudget && !isNaN(parseFloat(legacySavedBudget))) {
-                        initialBudget = parseFloat(legacySavedBudget);
+                    if (legacyTxRaw) {
+                        initialTx = JSON.parse(legacyTxRaw);
+                    } else {
+                        const todayStr = getTodayLocalDateString();
+                        initialTx = [
+                            { id: '1', amount: 18.50, categoryId: 'food', date: todayStr, companyKey: 'lunch', noteKey: 'lunch', timestamp: Date.now() - 3600000 * 5 },
+                            { id: '2', amount: 24.00, categoryId: 'transport', date: todayStr, companyKey: 'grab', noteKey: 'grab', timestamp: Date.now() - 3600000 * 3 },
+                            { id: '3', amount: 85.90, categoryId: 'shopping', date: todayStr, companyKey: 'groceries', noteKey: 'groceries', timestamp: Date.now() - 3600000 * 1 }
+                        ];
                     }
 
                     accounts = [{
@@ -1352,12 +1316,15 @@
                         transactions: initialTx
                     }];
                     activeAccountId = 'acc_default';
+                    saveData(true);
+                } else {
+                    activeAccountId = savedActiveAccId || accounts[0].id;
                 }
 
                 syncStateFromActiveAccount();
-                saveData(true);
-            } catch (e) {
-                console.error('讀取儲存資料失敗:', e);
+                loadDriveConfig();
+            } catch (err) {
+                console.error('讀取本地資料失敗:', err);
                 accounts = [{
                     id: 'acc_default',
                     name: t('defaultAccountName'),
@@ -1371,7 +1338,7 @@
             }
         }
 
-        function saveData(skipCloudSync = false) {
+        function saveData(skipDriveSync = false) {
             try {
                 const activeAcc = getActiveAccount();
                 if (activeAcc) {
@@ -1381,16 +1348,49 @@
                 localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
                 localStorage.setItem(STORAGE_KEY_ACTIVE_ACC, activeAccountId);
                 localStorage.setItem(STORAGE_KEY_CUSTOM_CATS, JSON.stringify(customCategories));
-                // 同步保留相容鍵值
-                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(transactions));
-                localStorage.setItem(STORAGE_KEY_BUDGET, String(monthlyBudget));
 
-                if (!skipCloudSync) {
-                    scheduleDriveAccountsSync();
+                // 若已開啟帳號雲端自動同步且已授權 Google Drive，則在 2 秒後自動 Debounced PATCH 更新備份
+                if (!skipDriveSync && driveSyncAccountsEnabled && isGoogleDriveConnected()) {
+                    scheduleDebouncedDriveAccountSync();
+                }
+            } catch (err) {
+                console.error('儲存資料失敗（可能超過本地儲存空間上限）:', err);
+                showToast('Storage full: please clear old attachments', '⚠️');
+            }
+        }
+
+        function scheduleDebouncedDriveAccountSync() {
+            clearTimeout(driveSyncDebounceTimer);
+            driveSyncDebounceTimer = setTimeout(() => {
+                syncAccountsToGoogleDrive(true);
+            }, 2000);
+        }
+
+        // ==========================================
+        // Google Drive OAuth 連線與備份管理
+        // ==========================================
+        function loadDriveConfig() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_DRIVE_CFG);
+                if (raw) {
+                    const cfg = JSON.parse(raw);
+                    googleClientId = cfg.clientId || CLIENT_ID;
+                    driveFolderName = cfg.folderName || '智慧記帳本_發票備份';
+                    driveFolderId = cfg.folderId || null;
+                    driveSyncAccountsEnabled = Boolean(cfg.syncAccountsEnabled);
+                    driveLastAccountSyncTime = cfg.lastAccountSyncTime || '';
+                    if (cfg.accessToken && cfg.tokenExpiresAt && Date.now() < cfg.tokenExpiresAt) {
+                        driveAccessToken = cfg.accessToken;
+                        driveTokenExpiresAt = cfg.tokenExpiresAt;
+                    }
                 }
             } catch (e) {
-                console.error('儲存資料失敗:', e);
+                console.warn('讀取 Drive 設定失敗:', e);
             }
+            if (googleClientIdInput) googleClientIdInput.value = googleClientId;
+            if (driveFolderNameInput) driveFolderNameInput.value = driveFolderName;
+            if (driveSyncAccountsCheckbox) driveSyncAccountsCheckbox.checked = driveSyncAccountsEnabled;
+            updateDriveStatusUI();
         }
 
         function saveDriveConfig() {
@@ -1405,28 +1405,31 @@
                     tokenExpiresAt: driveTokenExpiresAt
                 }));
             } catch (e) {
-                console.error('儲存 Drive 設定失敗:', e);
+                console.warn('儲存 Drive 設定失敗:', e);
             }
         }
 
-        function updateDriveStatusUI() {
-            const isConnected = Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt);
-            if (isConnected) {
-                driveStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-                driveModalStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
-                driveModalStatusText.textContent = t('driveConnectedStatus');
-                driveModalStatusText.className = 'text-xs font-bold text-emerald-700';
-                driveDisconnectBtn.classList.remove('hidden');
-            } else {
-                driveStatusDot.className = 'w-2 h-2 rounded-full bg-gray-300';
-                driveModalStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-gray-400';
-                driveModalStatusText.textContent = t('driveDisconnectedStatus');
-                driveModalStatusText.className = 'text-xs font-bold text-gray-700';
-                driveDisconnectBtn.classList.add('hidden');
-            }
+        function isGoogleDriveConnected() {
+            return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt);
+        }
 
-            if (driveSyncAccountsCheckbox) {
-                driveSyncAccountsCheckbox.checked = driveSyncAccountsEnabled;
+        function updateDriveStatusUI() {
+            const connected = isGoogleDriveConnected();
+            if (driveStatusDot) {
+                driveStatusDot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-gray-300'}`;
+            }
+            if (driveModalStatusDot) {
+                driveModalStatusDot.className = `w-2.5 h-2.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-gray-400'}`;
+            }
+            if (driveModalStatusText) {
+                driveModalStatusText.textContent = connected ? t('driveConnectedStatus') : t('driveDisconnectedStatus');
+            }
+            if (driveDisconnectBtn) {
+                if (connected) {
+                    driveDisconnectBtn.classList.remove('hidden');
+                } else {
+                    driveDisconnectBtn.classList.add('hidden');
+                }
             }
             if (driveLastSyncTimeText) {
                 driveLastSyncTimeText.textContent = driveLastAccountSyncTime
@@ -1438,6 +1441,7 @@
         function openDriveModal() {
             googleClientIdInput.value = googleClientId;
             driveFolderNameInput.value = driveFolderName;
+            driveSyncAccountsCheckbox.checked = driveSyncAccountsEnabled;
             updateDriveStatusUI();
             driveModal.classList.remove('hidden');
             setTimeout(() => {
@@ -1455,29 +1459,32 @@
         }
 
         function requestGoogleDriveAuth(silentMode = false, onAuthorizedCallback = null) {
-            const clientIdToUse = (googleClientIdInput.value.trim() || googleClientId || CLIENT_ID).trim();
-            const folderToUse = driveFolderNameInput.value.trim() || driveFolderName || '智慧記帳本_發票備份';
+            const enteredClientId = (googleClientIdInput ? googleClientIdInput.value.trim() : '') || googleClientId;
+            const enteredFolder = (driveFolderNameInput ? driveFolderNameInput.value.trim() : '') || '智慧記帳本_發票備份';
 
-            if (!clientIdToUse) {
+            if (!enteredClientId) {
                 if (!silentMode) {
                     showToast(t('toastDriveMissingClientId'), '⚠️');
-                    googleClientIdInput.focus();
+                    if (googleClientIdInput) googleClientIdInput.focus();
                 }
                 return;
             }
 
-            googleClientId = clientIdToUse;
-            driveFolderName = folderToUse;
+            if (enteredFolder !== driveFolderName) {
+                driveFolderId = null;
+            }
+            googleClientId = enteredClientId;
+            driveFolderName = enteredFolder;
             saveDriveConfig();
 
-            if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+            if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
                 if (!silentMode) {
-                    showToast('Google Identity Services SDK 尚未載入完成，請稍後再試', '⚠️');
+                    showToast('Google Identity Services script still loading...', '⚠️');
                 }
                 return;
             }
 
-            const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            const tokenClient = google.accounts.oauth2.initTokenClient({
                 client_id: googleClientId,
                 scope: 'https://www.googleapis.com/auth/drive.file',
                 callback: async (tokenResponse) => {
@@ -1485,43 +1492,57 @@
                         driveAccessToken = tokenResponse.access_token;
                         const expiresInSec = Number(tokenResponse.expires_in) || 3500;
                         driveTokenExpiresAt = Date.now() + (expiresInSec - 60) * 1000;
-                        driveFolderId = null; // 重新取得目標資料夾 ID
                         saveDriveConfig();
                         updateDriveStatusUI();
+
                         if (!silentMode) {
-                            showToast(t('toastDriveConnected'), '☁️');
                             closeDriveModal();
+                            showToast(t('toastDriveConnected'), '☁️');
                         }
+
                         if (typeof onAuthorizedCallback === 'function') {
                             await onAuthorizedCallback();
                         } else if (!silentMode) {
-                            // 連線成功時檢查雲端是否已有 smart_expense_backup.json
-                            await checkAndSyncCloudBackupOnConnect();
+                            // 連線成功時檢查雲端是否已有備份檔；若已有則自動載入還原，若無則立即上傳建立備份
+                            await checkAndSyncCloudBackupOnConnect(true);
                         }
                     }
                 }
             });
 
-            // silentMode 時使用 prompt: '' 嘗試背景靜默刷新憑證，避免每次重開都跳出登入視窗
-            tokenClient.requestAccessToken({ prompt: silentMode ? '' : '' });
+            tokenClient.requestAccessToken({ prompt: silentMode ? '' : 'select_account' });
         }
 
         async function ensureValidDriveToken() {
-            if (driveAccessToken && Date.now() < driveTokenExpiresAt) {
+            if (isGoogleDriveConnected()) {
                 return driveAccessToken;
             }
             return null;
         }
 
         async function getOrCreateDriveFolder(token) {
-            if (driveFolderId) return driveFolderId;
+            if (driveFolderId) {
+                try {
+                    const checkRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFolderId}?fields=id,trashed`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (checkRes.ok) {
+                        const info = await checkRes.json();
+                        if (info && !info.trashed) {
+                            return driveFolderId;
+                        }
+                    }
+                } catch (e) {
+                    // 重新搜尋或建立資料夾
+                }
+            }
 
-            const safeName = driveFolderName.replace(/'/g, "\\'");
-            const query = encodeURIComponent(`name='${safeName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`, {
+            const escapedName = driveFolderName.replace(/'/g, "\\'");
+            const q = encodeURIComponent(`name='${escapedName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            if (!searchRes.ok) throw new Error('搜尋 Drive 資料夾失敗');
+            if (!searchRes.ok) throw new Error('搜尋 Google Drive 資料夾失敗');
             const searchData = await searchRes.json();
 
             if (searchData.files && searchData.files.length > 0) {
@@ -1530,8 +1551,7 @@
                 return driveFolderId;
             }
 
-            // 建立新資料夾
-            const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+            const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -1542,28 +1562,31 @@
                     mimeType: 'application/vnd.google-apps.folder'
                 })
             });
-            if (!createRes.ok) throw new Error('建立 Drive 資料夾失敗');
-            const createData = await createRes.json();
-            driveFolderId = createData.id;
+            if (!createRes.ok) throw new Error('建立 Google Drive 資料夾失敗');
+            const created = await createRes.json();
+            driveFolderId = created.id;
             saveDriveConfig();
             return driveFolderId;
         }
 
-        async function uploadReceiptToGoogleDrive(file, metaInfo = {}) {
+        async function uploadReceiptToGoogleDrive(file, meta = {}) {
             const token = await ensureValidDriveToken();
-            if (!token) return null;
+            if (!token || !file) return null;
 
             try {
                 showToast(t('toastDriveUploading'), '☁️');
                 const folderId = await getOrCreateDriveFolder(token);
-                const ext = (file.name && file.name.includes('.')) ? file.name.split('.').pop() : (file.type === 'application/pdf' ? 'pdf' : 'jpg');
-                const cleanCompany = (metaInfo.company || 'Receipt').replace(/[/\\?%*:|"<>]/g, '_').trim();
-                const datePart = metaInfo.date || getTodayLocalDateString();
-                const amountPart = metaInfo.amount ? `RM${formatAmount(metaInfo.amount)}` : '';
-                const targetFileName = `${datePart}_${cleanCompany}_${amountPart}.${ext}`;
+
+                const ext = (file.name && file.name.includes('.'))
+                    ? file.name.split('.').pop()
+                    : (file.type === 'application/pdf' ? 'pdf' : 'jpg');
+                const safeCompany = (meta.company || 'Receipt').replace(/[/\\?%*:|"<>]/g, '_');
+                const safeDate = meta.date || getTodayLocalDateString();
+                const safeAmt = meta.amount ? `RM${formatAmount(meta.amount)}` : '';
+                const uploadFileName = `${safeDate}_${safeCompany}_${safeAmt}.${ext}`;
 
                 const metadata = {
-                    name: targetFileName,
+                    name: uploadFileName,
                     parents: [folderId]
                 };
 
@@ -1573,14 +1596,12 @@
 
                 const uploadRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
                     method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    },
+                    headers: { 'Authorization': `Bearer ${token}` },
                     body: form
                 });
 
                 if (!uploadRes.ok) {
-                    throw new Error(`Drive Upload HTTP ${uploadRes.status}`);
+                    throw new Error(`Upload failed: ${uploadRes.status}`);
                 }
 
                 const uploadedFile = await uploadRes.json();
@@ -1596,135 +1617,119 @@
             }
         }
 
-        // ==========================================
-        // 帳號與記帳資料 Google Drive 雲端同步與還原
-        // ==========================================
         function buildAccountsBackupPayload() {
-            // 為確保雲端備份檔輕量快速，保留文字紀錄、預算、自訂類別與雲端發票連結，排除大型本地 base64 縮圖
-            const sanitizedAccounts = accounts.map(acc => ({
-                ...acc,
-                transactions: (acc.transactions || []).map(tx => {
-                    const copy = { ...tx };
-                    if (copy.receiptImage && copy.receiptImage.length > 80000) {
-                        delete copy.receiptImage;
-                    }
-                    return copy;
-                })
-            }));
-
+            const activeAcc = getActiveAccount();
+            if (activeAcc) {
+                activeAcc.transactions = transactions;
+                activeAcc.monthlyBudget = monthlyBudget;
+            }
             return {
                 version: 1,
                 updatedAt: new Date().toISOString(),
                 activeAccountId,
                 customCategories,
-                accounts: sanitizedAccounts
+                accounts
             };
         }
 
-        function scheduleDriveAccountsSync() {
-            if (!driveSyncAccountsEnabled) return;
-            if (!driveAccessToken || Date.now() >= driveTokenExpiresAt) return;
-
-            if (driveAccountSyncTimer) {
-                clearTimeout(driveAccountSyncTimer);
-            }
-            // 2 秒延遲防抖動 PATCH 上傳，讓手機與電腦自動保持同步
-            driveAccountSyncTimer = setTimeout(() => {
-                syncAccountsToGoogleDrive(true);
-            }, 2000);
-        }
-
-        async function checkAndSyncCloudBackupOnConnect() {
+        async function checkAndSyncCloudBackupOnConnect(forceInitialSync = false) {
             const token = await ensureValidDriveToken();
             if (!token) return;
 
             try {
-                const searchQuery = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
-                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${searchQuery}&fields=files(id,name,modifiedTime)`, {
+                const q = encodeURIComponent(`(name='${DRIVE_BACKUP_FILENAME}' or name='${LEGACY_DRIVE_BACKUP_FILENAME}') and trashed=false`);
+                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (!searchRes.ok) return;
                 const searchData = await searchRes.json();
 
                 if (searchData.files && searchData.files.length > 0) {
-                    // 雲端已有備份檔，若使用者啟用同步則自動載入還原
-                    if (driveSyncAccountsEnabled) {
-                        await restoreAccountsFromGoogleDrive(true);
-                    }
-                } else if (driveSyncAccountsEnabled) {
-                    // 雲端尚無備份檔，立即建立初始備份
+                    await restoreAccountsFromGoogleDrive(true);
+                } else if (forceInitialSync || driveSyncAccountsEnabled) {
                     await syncAccountsToGoogleDrive(true);
                 }
             } catch (err) {
-                console.warn('連線檢查雲端備份時發生錯誤:', err);
+                console.warn('檢查雲端備份失敗:', err);
             }
+        }
+
+        async function findCloudBackupFile(token) {
+            const q = encodeURIComponent(`(name='${DRIVE_BACKUP_FILENAME}' or name='${LEGACY_DRIVE_BACKUP_FILENAME}') and trashed=false`);
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!searchRes.ok) throw new Error('搜尋雲端備份檔失敗');
+            const searchData = await searchRes.json();
+            if (searchData.files && searchData.files.length > 0) {
+                return searchData.files[0];
+            }
+            return null;
         }
 
         async function syncAccountsToGoogleDrive(silent = false) {
             const token = await ensureValidDriveToken();
             if (!token) {
                 if (!silent) {
-                    requestGoogleDriveAuth(false, () => syncAccountsToGoogleDrive(false));
+                    requestGoogleDriveAuth(false, async () => {
+                        await syncAccountsToGoogleDrive(false);
+                    });
                 }
-                return;
+                return false;
             }
 
             try {
                 const folderId = await getOrCreateDriveFolder(token);
-                const payloadObj = buildAccountsBackupPayload();
-                const jsonBlob = new Blob([JSON.stringify(payloadObj, null, 2)], { type: 'application/json' });
+                const existingFile = await findCloudBackupFile(token);
+                const existingFileId = existingFile ? existingFile.id : null;
 
-                // 檢查雲端是否已有 smart_expense_backup.json
-                const searchQuery = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
-                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${searchQuery}&fields=files(id,name)`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!searchRes.ok) throw new Error('搜尋帳號備份檔失敗');
-                const searchData = await searchRes.json();
+                const payloadJson = JSON.stringify(buildAccountsBackupPayload(), null, 2);
+                const fileBlob = new Blob([payloadJson], { type: 'application/json' });
 
-                if (searchData.files && searchData.files.length > 0) {
-                    // 更新現有雲端備份檔 (PATCH)
-                    const existingFileId = searchData.files[0].id;
-                    const updateRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media`, {
+                let res;
+                if (existingFileId) {
+                    res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media&fields=id`, {
                         method: 'PATCH',
                         headers: {
                             'Authorization': `Bearer ${token}`,
                             'Content-Type': 'application/json'
                         },
-                        body: jsonBlob
+                        body: fileBlob
                     });
-                    if (!updateRes.ok) throw new Error(`更新雲端帳號備份失敗 (${updateRes.status})`);
                 } else {
-                    // 建立新的雲端備份檔
                     const metadata = {
                         name: DRIVE_BACKUP_FILENAME,
-                        parents: [folderId]
+                        parents: [folderId],
+                        mimeType: 'application/json'
                     };
                     const form = new FormData();
                     form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-                    form.append('file', jsonBlob);
+                    form.append('file', fileBlob);
 
-                    const createRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+                    res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
                         method: 'POST',
                         headers: { 'Authorization': `Bearer ${token}` },
                         body: form
                     });
-                    if (!createRes.ok) throw new Error(`建立雲端帳號備份失敗 (${createRes.status})`);
                 }
 
-                const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                driveLastAccountSyncTime = `${getTodayLocalDateString()} ${nowStr}`;
+                if (!res.ok) throw new Error(`Sync accounts failed: ${res.status}`);
+
+                const now = new Date();
+                driveLastAccountSyncTime = `${getTodayLocalDateString()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
                 saveDriveConfig();
                 updateDriveStatusUI();
 
                 if (!silent) {
                     showToast(t('toastDriveAccountSyncSuccess'), '☁️');
                 }
+                return true;
             } catch (err) {
-                console.error('同步帳號至 Google Drive 失敗:', err);
+                console.error('同步帳號資料至 Google Drive 失敗:', err);
                 if (!silent) {
-                    showToast('同步帳號資料至 Google Drive 失敗，請檢查連線', '⚠️');
+                    showToast(t('toastDriveUploadFailed'), '⚠️');
                 }
+                return false;
             }
         }
 
@@ -1732,77 +1737,311 @@
             const token = await ensureValidDriveToken();
             if (!token) {
                 if (!silent) {
-                    requestGoogleDriveAuth(false, () => restoreAccountsFromGoogleDrive(false));
+                    requestGoogleDriveAuth(false, async () => {
+                        await restoreAccountsFromGoogleDrive(false);
+                    });
                 }
-                return;
+                return false;
             }
 
             try {
-                const searchQuery = encodeURIComponent(`name='${DRIVE_BACKUP_FILENAME}' and trashed=false`);
-                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${searchQuery}&fields=files(id,name,modifiedTime)`, {
-                    headers: { 'Authorization': `Bearer ${token}` }
-                });
-                if (!searchRes.ok) throw new Error('搜尋雲端備份檔失敗');
-                const searchData = await searchRes.json();
+                const targetFile = await findCloudBackupFile(token);
 
-                if (!searchData.files || searchData.files.length === 0) {
+                if (!targetFile) {
                     if (!silent) {
                         showToast(t('toastDriveNoBackupFound'), 'ℹ️');
                     }
-                    return;
+                    return false;
                 }
 
-                const backupFileId = searchData.files[0].id;
-                const downloadRes = await fetch(`https://www.googleapis.com/drive/v3/files/${backupFileId}?alt=media`, {
+                const fileId = targetFile.id;
+                const downloadRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
                 if (!downloadRes.ok) throw new Error('下載雲端備份檔失敗');
-                const backupData = await downloadRes.json();
 
+                const backupData = await downloadRes.json();
                 if (backupData && Array.isArray(backupData.accounts) && backupData.accounts.length > 0) {
                     accounts = backupData.accounts;
-                    activeAccountId = backupData.activeAccountId || accounts[0].id;
                     if (Array.isArray(backupData.customCategories)) {
                         customCategories = backupData.customCategories;
                     }
+                    const targetAccId = backupData.activeAccountId;
+                    activeAccountId = accounts.some(a => a.id === targetAccId) ? targetAccId : accounts[0].id;
                     syncStateFromActiveAccount();
-                    saveData(true); // 儲存到本地並跳過再次觸發上傳
+                    saveData(true);
 
-                    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                    driveLastAccountSyncTime = `${getTodayLocalDateString()} ${nowStr}`;
+                    // 還原後若目前檢視的月份沒有紀錄，自動切換到最近一筆紀錄的月份
+                    if (transactions.length > 0) {
+                        const hasTxInSelectedMonth = transactions.some(tx => getTxDateStr(tx).startsWith(selectedMonthKey));
+                        if (!hasTxInSelectedMonth) {
+                            const latestDate = transactions
+                                .map(tx => getTxDateStr(tx))
+                                .sort((a, b) => b.localeCompare(a))[0];
+                            if (latestDate) {
+                                selectedMonthKey = latestDate.slice(0, 7);
+                                selectedYearKey = latestDate.slice(0, 4);
+                            }
+                        }
+                    }
+
+                    const now = new Date();
+                    driveLastAccountSyncTime = `${getTodayLocalDateString()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
                     saveDriveConfig();
 
                     applyLanguageUI();
-                    updateDriveStatusUI();
+                    updateUI();
+
                     if (!silent) {
                         showToast(t('toastDriveAccountRestoreSuccess'), '☁️');
                     }
-                } else if (!silent) {
-                    showToast(t('toastDriveNoBackupFound'), 'ℹ️');
+                    return true;
                 }
+                return false;
             } catch (err) {
-                console.error('從 Google Drive 還原帳號失敗:', err);
+                console.error('從 Google Drive 還原帳號資料失敗:', err);
                 if (!silent) {
-                    showToast('從 Google Drive 還原失敗，請稍後再試', '⚠️');
+                    showToast(t('toastDriveUploadFailed'), '⚠️');
                 }
+                return false;
             }
         }
 
         // ==========================================
-        // 4. 多語系介面更新
+        // 4. 多帳號管理與切換
+        // ==========================================
+        function getAccountDisplayName(acc) {
+            if (!acc) return t('defaultAccountName');
+            if (acc.isDefaultName) return t('defaultAccountName');
+            return acc.name || t('defaultAccountName');
+        }
+
+        function renderAccountSwitcher() {
+            if (!accountSwitcherBar) return;
+            accountSwitcherBar.innerHTML = '';
+
+            accounts.forEach(acc => {
+                const isActive = acc.id === activeAccountId;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `shrink-0 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                    isActive
+                        ? 'bg-white text-indigo-700 shadow-sm'
+                        : 'bg-white/15 hover:bg-white/25 text-white/90'
+                }`;
+                btn.innerHTML = `<span>${acc.avatar || '👤'}</span><span>${escapeHTML(getAccountDisplayName(acc))}</span>`;
+                btn.addEventListener('click', () => switchAccount(acc.id));
+                accountSwitcherBar.appendChild(btn);
+            });
+        }
+
+        function switchAccount(accountId) {
+            if (accountId === activeAccountId) return;
+            const currentAcc = getActiveAccount();
+            if (currentAcc) {
+                currentAcc.transactions = transactions;
+                currentAcc.monthlyBudget = monthlyBudget;
+            }
+
+            activeAccountId = accountId;
+            syncStateFromActiveAccount();
+            saveData();
+            applyLanguageUI();
+            updateUI();
+
+            const targetAcc = getActiveAccount();
+            if (targetAcc) {
+                showToast(t('toastAccountSwitched', getAccountDisplayName(targetAcc)), targetAcc.avatar || '👤');
+            }
+        }
+
+        function openAccountsModal() {
+            renderAccountsModalList();
+            accountsModal.classList.remove('hidden');
+            setTimeout(() => {
+                accountsModal.classList.remove('opacity-0');
+                accountsModalContent.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeAccountsModal() {
+            accountsModal.classList.add('opacity-0');
+            accountsModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                accountsModal.classList.add('hidden');
+            }, 200);
+        }
+
+        function renderAccountsModalList() {
+            if (!accountsListContainer) return;
+            accountsListContainer.innerHTML = '';
+
+            accounts.forEach(acc => {
+                const isActive = acc.id === activeAccountId;
+                const displayName = getAccountDisplayName(acc);
+                const txCount = Array.isArray(acc.transactions) ? acc.transactions.length : 0;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border transition flex items-center justify-between gap-2 ${
+                    isActive ? 'bg-indigo-50/70 border-indigo-300' : 'bg-white border-gray-200 hover:border-gray-300'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer account-select-area">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-xl shrink-0">
+                            ${acc.avatar || '👤'}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-sm text-gray-800 truncate">${escapeHTML(displayName)}</span>
+                                ${isActive ? `<span class="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold shrink-0">${t('activeAccountBadge')}</span>` : ''}
+                            </div>
+                            <div class="text-xs text-gray-500 mt-0.5">
+                                ${t('monthlyBudgetLabel')}: RM ${formatAmount(acc.monthlyBudget || 3000)} · ${t('recordCount', txCount)}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="rename-acc-btn px-2.5 py-1.5 text-xs font-semibold text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition cursor-pointer" title="${t('renameAccountBtn')}">
+                            ✏️
+                        </button>
+                        ${accounts.length > 1 ? `
+                        <button type="button" class="delete-acc-btn px-2.5 py-1.5 text-xs font-semibold text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer" title="${t('deleteAccountBtn')}">
+                            🗑️
+                        </button>` : ''}
+                    </div>
+                `;
+
+                card.querySelector('.account-select-area').addEventListener('click', () => {
+                    switchAccount(acc.id);
+                    renderAccountsModalList();
+                });
+
+                const renameBtn = card.querySelector('.rename-acc-btn');
+                renameBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    startInlineRenameAccount(card, acc);
+                });
+
+                const deleteBtn = card.querySelector('.delete-acc-btn');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        promptDeleteAccount(acc);
+                    });
+                }
+
+                accountsListContainer.appendChild(card);
+            });
+        }
+
+        function startInlineRenameAccount(cardEl, acc) {
+            const currentName = getAccountDisplayName(acc);
+            cardEl.innerHTML = `
+                <div class="flex items-center gap-2 w-full">
+                    <span class="text-xl shrink-0">${acc.avatar || '👤'}</span>
+                    <input type="text" class="rename-input flex-1 px-3 py-1.5 text-sm font-bold text-gray-800 bg-white border border-indigo-400 rounded-xl focus:outline-none" value="${escapeHTML(currentName)}">
+                    <button type="button" class="save-rename-btn px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-xl cursor-pointer">✓</button>
+                    <button type="button" class="cancel-rename-btn px-2.5 py-1.5 bg-gray-100 text-gray-600 text-xs font-bold rounded-xl cursor-pointer">✕</button>
+                </div>
+            `;
+            const inputEl = cardEl.querySelector('.rename-input');
+            inputEl.focus();
+            inputEl.select();
+
+            const commitRename = () => {
+                const newName = inputEl.value.trim();
+                if (newName) {
+                    acc.name = newName;
+                    acc.isDefaultName = false;
+                    saveData();
+                    renderAccountSwitcher();
+                    applyLanguageUI();
+                    showToast(t('toastAccountRenamed', newName), '✏️');
+                }
+                renderAccountsModalList();
+            };
+
+            cardEl.querySelector('.save-rename-btn').addEventListener('click', commitRename);
+            cardEl.querySelector('.cancel-rename-btn').addEventListener('click', () => renderAccountsModalList());
+            inputEl.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    commitRename();
+                } else if (ev.key === 'Escape') {
+                    renderAccountsModalList();
+                }
+            });
+        }
+
+        function promptDeleteAccount(acc) {
+            if (accounts.length <= 1) {
+                showToast(t('toastCannotDeleteLastAccount'), '⚠️');
+                return;
+            }
+            pendingConfirmAction = 'delete_account';
+            pendingDeleteAccountId = acc.id;
+            document.getElementById('modalTitle').textContent = t('deleteAccountModalTitle');
+            document.getElementById('modalDesc').textContent = t('deleteAccountModalDesc', getAccountDisplayName(acc));
+            modalConfirmBtn.textContent = t('deleteAccountConfirmBtn');
+            openConfirmModal();
+        }
+
+        addAccountForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = newAccountNameInput.value.trim();
+            if (!name) return;
+
+            const avatar = newAccountAvatar.value || '👤';
+            const budgetVal = parseFloat(newAccountBudgetInput.value);
+            const validBudget = (!isNaN(budgetVal) && budgetVal > 0) ? budgetVal : 3000;
+
+            const newAcc = {
+                id: 'acc_' + Date.now(),
+                name,
+                isDefaultName: false,
+                avatar,
+                monthlyBudget: validBudget,
+                transactions: []
+            };
+
+            accounts.push(newAcc);
+            newAccountNameInput.value = '';
+            switchAccount(newAcc.id);
+            renderAccountsModalList();
+            showToast(t('toastAccountAdded', name), avatar);
+        });
+
+        manageAccountsBtn.addEventListener('click', openAccountsModal);
+        quickAddAccountBtn.addEventListener('click', () => {
+            openAccountsModal();
+            setTimeout(() => newAccountNameInput.focus(), 120);
+        });
+        accountsCloseTopBtn.addEventListener('click', closeAccountsModal);
+        accountsModal.addEventListener('click', (e) => {
+            if (e.target === accountsModal) closeAccountsModal();
+        });
+
+        // ==========================================
+        // 5. 多語系介面套用 (中 / EN / BM)
         // ==========================================
         function applyLanguageUI() {
             document.documentElement.lang = currentLang === 'zh' ? 'zh-Hant' : currentLang;
 
-            // 若預設帳號仍為預設名稱，隨語系同步名稱
-            const defaultAcc = accounts.find(a => a.id === 'acc_default');
-            if (defaultAcc && defaultAcc.isDefaultName) {
-                defaultAcc.name = t('defaultAccountName');
-            }
+            langBtns.forEach(btn => {
+                const isActive = btn.dataset.lang === currentLang;
+                btn.className = `lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                    isActive
+                        ? 'bg-white text-indigo-700 shadow-xs'
+                        : 'text-white/80 hover:text-white'
+                }`;
+            });
 
             const activeAcc = getActiveAccount();
-            const currentAccName = activeAcc ? activeAcc.name : t('defaultAccountName');
-            document.getElementById('appTitle').textContent = t('userAppTitle', currentAccName);
+            const activeAccName = activeAcc ? getAccountDisplayName(activeAcc) : '';
+            document.getElementById('appTitle').textContent = activeAccName
+                ? t('userAppTitle', activeAccName)
+                : t('appTitle');
             document.getElementById('manageAccountsBtnText').textContent = t('manageAccountsBtn');
             document.getElementById('quickAddAccountText').textContent = t('quickAddAccount');
             document.getElementById('accountsModalTitle').textContent = t('accountsModalTitle');
@@ -1815,8 +2054,9 @@
             document.getElementById('setBudgetBtnText').textContent = t('setBudgetBtn');
             document.getElementById('clearAllBtnText').textContent = t('clearAllBtn');
             document.getElementById('totalExpenseLabel').textContent = t('totalExpenseLabel');
-            overBudgetBadge.textContent = t('overBudgetBadge');
+            document.getElementById('overBudgetBadge').textContent = t('overBudgetBadge');
             document.getElementById('monthlyBudgetLabel').textContent = t('monthlyBudgetLabel');
+
             document.getElementById('quickAddTitle').innerHTML = `<span class="w-2 h-5 bg-indigo-600 rounded-full inline-block"></span>${t('quickAddTitle')}`;
             document.getElementById('scanReceiptBtnText').textContent = t('scanReceiptBtn');
             document.getElementById('aiScanningText').textContent = t('aiScanningText');
@@ -1830,27 +2070,32 @@
             companyInput.placeholder = t('companyPlaceholder');
             noteInput.placeholder = t('notePlaceholder');
             document.getElementById('submitBtnText').textContent = t('submitBtn');
+
             document.getElementById('chartTitle').innerHTML = `<span class="w-2 h-5 bg-purple-600 rounded-full inline-block"></span>${t('chartTitle')}`;
+            periodBtns.forEach(btn => {
+                const p = btn.dataset.period;
+                if (p === 'month') btn.textContent = t('periodMonth');
+                if (p === 'year') btn.textContent = t('periodYear');
+                if (p === 'all') btn.textContent = t('periodAll');
+            });
             document.getElementById('periodTotalLabel').textContent = t('periodTotalLabel');
             document.getElementById('emptyChartText').textContent = t('emptyChartText');
+
             document.getElementById('historyTitle').innerHTML = `<span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>${t('historyTitle')}`;
             document.getElementById('exportExcelBtnText').textContent = t('exportExcelBtn');
             document.getElementById('emptyListText').textContent = t('emptyListText');
 
-            // 篩選週期按鈕文字與樣式
-            periodBtns.forEach(btn => {
-                const mode = btn.dataset.period;
-                if (mode === 'month') btn.textContent = t('periodMonth');
-                if (mode === 'year') btn.textContent = t('periodYear');
-                if (mode === 'all') btn.textContent = t('periodAll');
+            document.getElementById('budgetModalTitle').textContent = t('budgetModalTitle');
+            document.getElementById('budgetModalDesc').textContent = t('budgetModalDesc');
+            budgetCancelBtn.textContent = t('cancelBtn');
+            budgetSaveBtn.textContent = t('saveBudgetBtn');
 
-                const isSelected = mode === filterMode;
-                btn.className = `period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    isSelected ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-500 hover:text-gray-800'
-                }`;
-            });
+            document.getElementById('modalTitle').textContent = t('confirmModalTitle');
+            document.getElementById('modalDesc').textContent = t('confirmModalDesc');
+            modalCancelBtn.textContent = t('cancelBtn');
+            modalConfirmBtn.textContent = t('confirmClearBtn');
+            document.getElementById('receiptBottomCloseBtn').textContent = t('closeBtn');
 
-            // 編輯視窗多語系文字
             document.getElementById('editModalTitleText').textContent = t('editModalTitle');
             document.getElementById('editScanReceiptBtnText').textContent = t('editScanReceiptBtn');
             document.getElementById('editAiScanningText').textContent = t('aiScanningText');
@@ -1860,12 +2105,11 @@
             document.getElementById('editDateLabel').textContent = t('dateLabel');
             document.getElementById('editCompanyLabel').textContent = t('companyLabel');
             editCompanyInput.placeholder = t('companyPlaceholder');
-            document.getElementById('editNoteLabel').textContent = t('excelColNote');
+            document.getElementById('editNoteLabel').textContent = t('notePlaceholder').split('（')[0].split('(')[0].trim();
             editNoteInput.placeholder = t('notePlaceholder');
-            document.getElementById('editCancelBtn').textContent = t('cancelBtn');
+            editCancelBtn.textContent = t('cancelBtn');
             document.getElementById('editSaveBtn').textContent = t('saveChangesBtn');
 
-            // Google Drive 視窗多語系文字
             document.getElementById('driveModalTitle').textContent = t('driveModalTitle');
             document.getElementById('driveModalDesc').textContent = t('driveModalDesc');
             document.getElementById('driveDisconnectBtn').textContent = t('driveDisconnectBtn');
@@ -1875,53 +2119,111 @@
             document.getElementById('driveFolderLabel').textContent = t('driveFolderLabel');
             document.getElementById('driveClientIdLabel').textContent = t('driveClientIdLabel');
             document.getElementById('driveClientIdHint').textContent = t('driveClientIdHint');
-            document.getElementById('driveCancelBtn').textContent = t('cancelBtn');
-            document.getElementById('driveConnectBtn').textContent = t('driveConnectBtn');
+            driveCancelBtn.textContent = t('closeBtn');
+            driveConnectBtn.textContent = t('driveConnectBtn');
             document.getElementById('receiptDriveOpenText').textContent = t('driveOpenOriginalBtn');
             updateDriveStatusUI();
 
-            // 對話框文字
-            document.getElementById('budgetModalTitle').textContent = t('budgetModalTitle');
-            document.getElementById('budgetModalDesc').textContent = t('budgetModalDesc');
-            budgetInput.placeholder = '0.00';
-            budgetCancelBtn.textContent = t('cancelBtn');
-            budgetSaveBtn.textContent = t('saveBudgetBtn');
-
-            document.getElementById('modalTitle').textContent = t('confirmModalTitle');
-            document.getElementById('modalDesc').textContent = t('confirmModalDesc');
-            modalCancelBtn.textContent = t('cancelBtn');
-            modalConfirmBtn.textContent = t('confirmClearBtn');
-            document.getElementById('receiptCloseBtn').setAttribute('aria-label', t('closeBtn'));
-            document.getElementById('receiptBottomCloseBtn').textContent = t('closeBtn');
-
-            // 語系按鈕高亮狀態
-            langBtns.forEach(btn => {
-                const isSelected = btn.dataset.lang === currentLang;
-                btn.className = `lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                    isSelected ? 'bg-white text-indigo-700 shadow-xs' : 'text-white/80 hover:text-white'
-                }`;
-            });
-
             renderAccountSwitcher();
             renderCategoryButtons();
-            updateChart();
-            renderTransactionList();
+            renderEditCategoryButtons();
+            updateUI();
         }
 
-        function setLanguage(lang) {
+        function switchLanguage(lang) {
             if (!I18N[lang]) return;
             currentLang = lang;
             localStorage.setItem(STORAGE_KEY_LANG, currentLang);
             applyLanguageUI();
         }
 
+        langBtns.forEach(btn => {
+            btn.addEventListener('click', () => switchLanguage(btn.dataset.lang));
+        });
+
         // ==========================================
-        // 5. 渲染類別選擇按鈕（最後一格為「+ 增加類別」）
+        // 6. 時間維度篩選與翻頁邏輯 (按月 / 按年 / 全部)
+        // ==========================================
+        function shiftMonthKey(monthKey, delta) {
+            const [yStr, mStr] = monthKey.split('-');
+            let y = parseInt(yStr, 10);
+            let m = parseInt(mStr, 10) + delta;
+            while (m > 12) { m -= 12; y += 1; }
+            while (m < 1) { m += 12; y -= 1; }
+            return `${y}-${String(m).padStart(2, '0')}`;
+        }
+
+        function shiftYearKey(yearKey, delta) {
+            return String(parseInt(yearKey, 10) + delta);
+        }
+
+        function getFilteredTransactions() {
+            if (filterMode === 'month') {
+                return transactions.filter(tx => getTxDateStr(tx).startsWith(selectedMonthKey));
+            }
+            if (filterMode === 'year') {
+                return transactions.filter(tx => getTxDateStr(tx).startsWith(selectedYearKey));
+            }
+            return [...transactions];
+        }
+
+        function updatePeriodControlsUI() {
+            periodBtns.forEach(btn => {
+                const isActive = btn.dataset.period === filterMode;
+                btn.className = `period-btn px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    isActive
+                        ? 'bg-white text-indigo-700 shadow-xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                }`;
+            });
+
+            if (filterMode === 'month') {
+                prevPeriodBtn.classList.remove('invisible');
+                nextPeriodBtn.classList.remove('invisible');
+                currentPeriodDisplay.textContent = selectedMonthKey;
+            } else if (filterMode === 'year') {
+                prevPeriodBtn.classList.remove('invisible');
+                nextPeriodBtn.classList.remove('invisible');
+                currentPeriodDisplay.textContent = selectedYearKey;
+            } else {
+                prevPeriodBtn.classList.add('invisible');
+                nextPeriodBtn.classList.add('invisible');
+                currentPeriodDisplay.textContent = t('periodAllLabel');
+            }
+        }
+
+        periodBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterMode = btn.dataset.period;
+                updateUI();
+            });
+        });
+
+        prevPeriodBtn.addEventListener('click', () => {
+            if (filterMode === 'month') {
+                selectedMonthKey = shiftMonthKey(selectedMonthKey, -1);
+            } else if (filterMode === 'year') {
+                selectedYearKey = shiftYearKey(selectedYearKey, -1);
+            }
+            updateUI();
+        });
+
+        nextPeriodBtn.addEventListener('click', () => {
+            if (filterMode === 'month') {
+                selectedMonthKey = shiftMonthKey(selectedMonthKey, 1);
+            } else if (filterMode === 'year') {
+                selectedYearKey = shiftYearKey(selectedYearKey, 1);
+            }
+            updateUI();
+        });
+
+        // ==========================================
+        // 7. 渲染類別選擇按鈕 (含「增加類別」直接輸入)
         // ==========================================
         function openCustomCategoryBox() {
             customCategoryBox.classList.remove('hidden');
             newCategoryNameInput.value = '';
-            newCategoryNameInput.focus();
+            setTimeout(() => newCategoryNameInput.focus(), 50);
         }
 
         function closeCustomCategoryBox() {
@@ -1937,12 +2239,20 @@
                 return;
             }
 
-            const emoji = newCategoryEmoji.value || '📌';
+            const existing = getAllCategories().find(c => getCategoryName(c.id).toLowerCase() === rawName.toLowerCase());
+            if (existing) {
+                selectedCategoryId = existing.id;
+                closeCustomCategoryBox();
+                renderCategoryButtons();
+                renderEditCategoryButtons();
+                return;
+            }
+
             const palette = CUSTOM_CATEGORY_PALETTE[customCategories.length % CUSTOM_CATEGORY_PALETTE.length];
             const newCat = {
                 id: 'custom_' + Date.now(),
                 name: rawName,
-                emoji,
+                emoji: newCategoryEmoji.value || '📌',
                 color: palette.color,
                 bgLight: palette.bgLight,
                 textCol: palette.textCol,
@@ -1954,18 +2264,27 @@
             saveData();
             closeCustomCategoryBox();
             renderCategoryButtons();
-            showToast(t('toastCategoryAdded', `${emoji} ${rawName}`), '✨');
+            renderEditCategoryButtons();
+            showToast(t('toastCategoryAdded', rawName), newCat.emoji);
         }
+
+        saveNewCategoryBtn.addEventListener('click', handleAddCustomCategory);
+        cancelNewCategoryBtn.addEventListener('click', closeCustomCategoryBox);
+        newCategoryNameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddCustomCategory();
+            } else if (e.key === 'Escape') {
+                closeCustomCategoryBox();
+            }
+        });
 
         function renderCategoryButtons() {
             categoryGrid.innerHTML = '';
-            // 顯示預設主要類別 + 自訂類別（將原本的「其他支出」改為可點擊增加自訂類別）
-            const selectableCats = [
-                ...CATEGORIES.filter(c => c.id !== 'other'),
-                ...customCategories
-            ];
+            const baseCatsWithoutOther = CATEGORIES.filter(c => c.id !== 'other');
+            const displayCats = [...baseCatsWithoutOther, ...customCategories];
 
-            selectableCats.forEach(cat => {
+            displayCats.forEach(cat => {
                 const isSelected = cat.id === selectedCategoryId;
                 const catName = getCategoryName(cat.id);
                 const btn = document.createElement('button');
@@ -1973,325 +2292,72 @@
                 btn.className = `btn-press flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl border-2 transition cursor-pointer ${
                     isSelected 
                         ? `${cat.bgLight} ${cat.borderCol} ${cat.textCol} shadow-xs font-bold` 
-                        : 'bg-gray-50 border-transparent text-gray-600 hover:bg-gray-100'
+                        : 'bg-white border-gray-100 text-gray-600 hover:bg-gray-50'
                 }`;
                 btn.innerHTML = `
-                    <span class="text-2xl mb-1">${cat.emoji}</span>
-                    <span class="text-xs truncate w-full text-center">${catName}</span>
+                    <span class="text-xl sm:text-2xl mb-1">${cat.emoji}</span>
+                    <span class="text-xs tracking-tight text-center leading-tight line-clamp-1">${escapeHTML(catName)}</span>
                 `;
                 btn.addEventListener('click', () => {
                     selectedCategoryId = cat.id;
-                    closeCustomCategoryBox();
                     renderCategoryButtons();
                 });
                 categoryGrid.appendChild(btn);
             });
 
-            // 最後一格：「➕ 增加類別」按鈕，點擊可直接輸入新類別
-            const addCatBtn = document.createElement('button');
-            addCatBtn.type = 'button';
-            const isBoxOpen = !customCategoryBox.classList.contains('hidden');
-            addCatBtn.className = `btn-press flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl border-2 border-dashed transition cursor-pointer ${
-                isBoxOpen
-                    ? 'bg-indigo-50 border-indigo-500 text-indigo-700 font-bold'
-                    : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-indigo-50/60 hover:border-indigo-400 hover:text-indigo-700'
-            }`;
-            addCatBtn.innerHTML = `
-                <span class="text-2xl mb-1">➕</span>
-                <span class="text-xs truncate w-full text-center font-semibold">${t('addCategoryBtn')}</span>
+            // 最後一格固定為「➕ 增加類別」按鈕
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'btn-press flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/50 hover:bg-indigo-50 text-indigo-600 transition cursor-pointer';
+            addBtn.innerHTML = `
+                <span class="text-xl sm:text-2xl mb-1 font-bold">➕</span>
+                <span class="text-xs font-bold tracking-tight text-center leading-tight">${t('addCategoryBtn')}</span>
             `;
-            addCatBtn.addEventListener('click', () => {
-                if (customCategoryBox.classList.contains('hidden')) {
-                    openCustomCategoryBox();
-                } else {
-                    closeCustomCategoryBox();
-                }
-                renderCategoryButtons();
-            });
-            categoryGrid.appendChild(addCatBtn);
+            addBtn.addEventListener('click', openCustomCategoryBox);
+            categoryGrid.appendChild(addBtn);
         }
 
         // ==========================================
-        // 6. 篩選指定月份/年份/全部的消費紀錄
+        // 8. 拍照 / 上傳發票或 PDF AI 自動辨識記帳
         // ==========================================
-        function getFilteredTransactions() {
-            if (filterMode === 'month') {
-                return transactions.filter(tx => getTxDateStr(tx).startsWith(selectedMonthKey));
-            }
-            if (filterMode === 'year') {
-                return transactions.filter(tx => getTxDateStr(tx).startsWith(selectedYearKey));
-            }
-            return transactions;
-        }
+        const GEMINI_API_KEY = "";
 
-        function updatePeriodNavigatorUI() {
-            if (filterMode === 'month') {
-                periodNavigator.classList.remove('invisible');
-                currentPeriodDisplay.textContent = selectedMonthKey;
-            } else if (filterMode === 'year') {
-                periodNavigator.classList.remove('invisible');
-                currentPeriodDisplay.textContent = selectedYearKey;
-            } else {
-                periodNavigator.classList.add('invisible');
-                currentPeriodDisplay.textContent = t('periodAllLabel');
-            }
-        }
+        scanReceiptBtn.addEventListener('click', () => {
+            receiptFileInput.value = '';
+            receiptFileInput.click();
+        });
 
-        function shiftPeriod(delta) {
-            if (filterMode === 'month') {
-                const [yStr, mStr] = selectedMonthKey.split('-');
-                const d = new Date(parseInt(yStr, 10), parseInt(mStr, 10) - 1 + delta, 1);
-                selectedMonthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-                selectedYearKey = String(d.getFullYear());
-            } else if (filterMode === 'year') {
-                const nextYear = parseInt(selectedYearKey, 10) + delta;
-                selectedYearKey = String(nextYear);
-                selectedMonthKey = `${selectedYearKey}-${selectedMonthKey.slice(5, 7)}`;
-            }
-            updateChart();
-            renderTransactionList();
-        }
+        receiptFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            await analyzeReceiptFileWithAI(file, 'create');
+        });
 
-        // ==========================================
-        // 7. 計算統計並繪製圓餅圖 (Chart.js)
-        // ==========================================
-        function updateChart() {
-            updatePeriodNavigatorUI();
+        editScanReceiptBtn.addEventListener('click', () => {
+            editReceiptFileInput.value = '';
+            editReceiptFileInput.click();
+        });
 
-            // 1. 頂部預算看板：永遠計算「當月」實際總支出，確保每月預算警示精準
-            const currentMonthPrefix = getCurrentMonthKey();
-            const currentMonthTotal = transactions
-                .filter(tx => getTxDateStr(tx).startsWith(currentMonthPrefix))
-                .reduce((sum, item) => sum + item.amount, 0);
+        editReceiptFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            await analyzeReceiptFileWithAI(file, 'edit');
+        });
 
-            totalAmountDisplay.textContent = formatAmount(currentMonthTotal);
-            budgetAmountDisplay.textContent = formatAmount(monthlyBudget);
+        editRemoveReceiptBtn.addEventListener('click', () => {
+            editingReceiptDataUrl = null;
+            editingReceiptType = null;
+            editingDriveFileUrl = null;
+            editReceiptStatusBadge.classList.add('hidden');
+        });
 
-            const ratio = monthlyBudget > 0 ? (currentMonthTotal / monthlyBudget) : 0;
-            const percentage = Math.min(ratio * 100, 100);
-            budgetProgressBar.style.width = `${percentage}%`;
-
-            if (currentMonthTotal > monthlyBudget) {
-                headerBanner.className = 'bg-gradient-to-br from-red-600 via-red-700 to-rose-800 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
-                overBudgetBadge.classList.remove('hidden');
-                budgetProgressBar.className = 'bg-white h-full rounded-full transition-all duration-500';
-                const overAmount = currentMonthTotal - monthlyBudget;
-                budgetRemainingText.textContent = t('budgetOver', formatAmount(overAmount));
-            } else {
-                headerBanner.className = 'bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-700 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
-                overBudgetBadge.classList.add('hidden');
-                budgetProgressBar.className = ratio >= 0.8
-                    ? 'bg-amber-300 h-full rounded-full transition-all duration-500'
-                    : 'bg-emerald-400 h-full rounded-full transition-all duration-500';
-                const remainingAmount = monthlyBudget - currentMonthTotal;
-                budgetRemainingText.textContent = t('budgetRemaining', formatAmount(remainingAmount));
-            }
-
-            // 2. 支出比例分析圖表：依據所選「按月 / 按年 / 全部」篩選資料
-            const filteredTx = getFilteredTransactions();
-            const periodTotal = filteredTx.reduce((sum, item) => sum + item.amount, 0);
-            periodTotalAmount.textContent = formatAmount(periodTotal);
-
-            // 若無資料則顯示空狀態
-            if (filteredTx.length === 0 || periodTotal === 0) {
-                chartContainerWrapper.classList.add('hidden');
-                emptyChartState.classList.remove('hidden');
-                if (pieChartInstance) {
-                    pieChartInstance.destroy();
-                    pieChartInstance = null;
-                }
-                return;
-            }
-
-            chartContainerWrapper.classList.remove('hidden');
-            emptyChartState.classList.add('hidden');
-
-            // 依類別加總金額（包含所有預設與自訂類別）
-            const allCats = getAllCategories();
-            const categoryTotals = allCats.map(cat => {
-                const sum = filteredTx
-                    .filter(tItem => tItem.categoryId === cat.id)
-                    .reduce((acc, cur) => acc + cur.amount, 0);
-                return { ...cat, name: getCategoryName(cat.id), sum };
-            }).filter(c => c.sum > 0);
-
-            // 依金額由大到小排序
-            categoryTotals.sort((a, b) => b.sum - a.sum);
-
-            // 更新右側百分比明細清單
-            categoryBreakdown.innerHTML = categoryTotals.map(cat => {
-                const pct = ((cat.sum / periodTotal) * 100).toFixed(1);
-                return `
-                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-50">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-3 h-3 rounded-full inline-block" style="background-color: ${cat.color}"></span>
-                            <span class="text-base">${cat.emoji}</span>
-                            <span class="text-sm font-semibold text-gray-700">${cat.name}</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-sm font-bold text-gray-800">RM ${formatAmount(cat.sum)}</span>
-                            <span class="text-xs font-medium text-gray-400 ml-1">(${pct}%)</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            // 準備 Chart.js 資料
-            const labels = categoryTotals.map(c => `${c.emoji} ${c.name}`);
-            const dataValues = categoryTotals.map(c => c.sum);
-            const backgroundColors = categoryTotals.map(c => c.color);
-
-            const ctx = document.getElementById('expensePieChart').getContext('2d');
-
-            if (pieChartInstance) {
-                pieChartInstance.data.labels = labels;
-                pieChartInstance.data.datasets[0].data = dataValues;
-                pieChartInstance.data.datasets[0].backgroundColor = backgroundColors;
-                pieChartInstance.update();
-            } else {
-                pieChartInstance = new Chart(ctx, {
-                    type: 'doughnut', // 甜甜圈圓餅圖視覺上更現代美觀
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            data: dataValues,
-                            backgroundColor: backgroundColors,
-                            borderWidth: 3,
-                            borderColor: '#ffffff',
-                            hoverOffset: 6
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        cutout: '62%',
-                        plugins: {
-                            legend: {
-                                display: false // 使用右側自訂的清晰清單取代預設圖例
-                            },
-                            tooltip: {
-                                backgroundColor: 'rgba(17, 24, 39, 0.9)',
-                                padding: 12,
-                                cornerRadius: 12,
-                                callbacks: {
-                                    label: function(context) {
-                                        const val = context.raw;
-                                        const pct = ((val / periodTotal) * 100).toFixed(1);
-                                        return ` RM ${formatAmount(val)} (${pct}%)`;
-                                    }
-                                }
-                            }
-                        },
-                        animation: {
-                            animateScale: true,
-                            animateRotate: true
-                        }
-                    }
-                });
-            }
-        }
-
-        // ==========================================
-        // 8. 渲染消費明細列表
-        // ==========================================
-        function renderTransactionList() {
-            const filteredTx = getFilteredTransactions();
-            recordCountBadge.textContent = t('recordCount', filteredTx.length);
-
-            if (filteredTx.length === 0) {
-                transactionList.innerHTML = '';
-                emptyListState.classList.remove('hidden');
-                return;
-            }
-
-            emptyListState.classList.add('hidden');
-            // 依消費日期與建立時間由新到舊排序
-            const sorted = [...filteredTx].sort((a, b) => {
-                const dateCmp = getTxDateStr(b).localeCompare(getTxDateStr(a));
-                if (dateCmp !== 0) return dateCmp;
-                return (b.timestamp || 0) - (a.timestamp || 0);
-            });
-
-            transactionList.innerHTML = sorted.map(item => {
-                const cat = getCategoryById(item.categoryId);
-                const catName = getCategoryName(cat.id);
-                const displayCompany = getTransactionCompany(item);
-                const displayNote = getTransactionNote(item);
-                const primaryTitle = displayCompany || displayNote || catName;
-                const secondaryNote = (displayCompany && displayNote) ? ` · ${displayNote}` : '';
-                const dateStr = getTxDateStr(item);
-                const isPdf = item.receiptType === 'pdf' || (item.receiptImage && item.receiptImage.startsWith('data:application/pdf'));
-                const hasAttachment = Boolean(item.receiptImage || item.driveFileUrl);
-                const hasDriveBackup = Boolean(item.driveFileUrl);
-                const driveBadgeHtml = hasDriveBackup
-                    ? `<span class="absolute -top-1 -left-1 bg-emerald-600 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center shadow" title="Google Drive">☁️</span>`
-                    : '';
-
-                // 左側可點擊查看拍照相片、PDF 或開啟 Drive 原檔
-                const leftVisualHtml = hasAttachment
-                    ? (isPdf
-                        ? `<button type="button" onclick="openReceiptPreview('${item.id}')" title="${t('viewPdfBadge')}" class="relative w-11 h-11 rounded-2xl bg-red-50 border-2 border-red-200 hover:border-red-500 flex flex-col items-center justify-center shrink-0 transition cursor-pointer group">
-                            <span class="text-base leading-none">📄</span>
-                            <span class="text-[9px] font-extrabold text-red-600 mt-0.5">PDF</span>
-                            ${driveBadgeHtml}
-                           </button>`
-                        : (item.receiptImage
-                            ? `<button type="button" onclick="openReceiptPreview('${item.id}')" title="${t('viewPhotoBadge')}" class="relative w-11 h-11 rounded-2xl overflow-hidden border-2 border-indigo-200 hover:border-indigo-500 shrink-0 transition cursor-pointer group">
-                                <img src="${item.receiptImage}" alt="receipt" class="w-full h-full object-cover group-hover:scale-110 transition-transform">
-                                <span class="absolute bottom-0 right-0 bg-indigo-600 text-white text-[9px] px-1 rounded-tl-md leading-tight">📷</span>
-                                ${driveBadgeHtml}
-                               </button>`
-                            : `<a href="${item.driveFileUrl}" target="_blank" rel="noopener noreferrer" title="${t('driveOpenOriginalBtn')}" class="relative w-11 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-200 hover:border-emerald-500 flex flex-col items-center justify-center shrink-0 transition cursor-pointer">
-                                <span class="text-base leading-none">☁️</span>
-                                <span class="text-[9px] font-extrabold text-emerald-700 mt-0.5">Drive</span>
-                               </a>`))
-                    : `<div class="w-11 h-11 rounded-2xl ${cat.bgLight} flex items-center justify-center text-xl shrink-0">
-                        ${cat.emoji}
-                       </div>`;
-
-                return `
-                    <div class="py-3.5 flex items-center justify-between gap-3 group">
-                        <div class="flex items-center gap-3 min-w-0">
-                            ${leftVisualHtml}
-                            <div class="min-w-0">
-                                <p class="text-sm font-bold text-gray-800 truncate flex items-center gap-1.5">
-                                    <span class="truncate">${escapeHtml(primaryTitle)}</span>
-                                    ${hasAttachment ? `<button type="button" onclick="openReceiptPreview('${item.id}')" class="shrink-0 text-[11px] font-semibold ${isPdf ? 'text-red-600 bg-red-50 hover:bg-red-100' : 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100'} px-2 py-0.5 rounded-full transition cursor-pointer">${isPdf ? `📄 ${t('viewPdfBadge')}` : `📷 ${t('viewPhotoBadge')}`}</button>` : ''}
-                                </p>
-                                <p class="text-xs text-gray-400 truncate mt-0.5">${catName} · ${dateStr}${secondaryNote ? escapeHtml(secondaryNote) : ''}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="text-base font-bold text-gray-800 mr-1">RM ${formatAmount(item.amount)}</span>
-                            <button onclick="openEditTransactionModal('${item.id}')" aria-label="Edit"
-                                class="w-8 h-8 rounded-full text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                            <button onclick="deleteTransaction('${item.id}')" aria-label="Delete"
-                                class="w-8 h-8 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ==========================================
-        // 9. 拍照 / 上傳發票或 PDF AI 自動辨識與記帳
-        // ==========================================
-        function compressImageToBase64(file, maxDimension = 1024, quality = 0.78) {
+        function compressImageToBase64(file, maxDimension = 1024, quality = 0.75) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = (event) => {
                     const img = new Image();
                     img.onload = () => {
-                        let width = img.width;
-                        let height = img.height;
+                        let { width, height } = img;
                         if (width > maxDimension || height > maxDimension) {
                             if (width > height) {
                                 height = Math.round((height * maxDimension) / width);
@@ -2307,10 +2373,8 @@
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, width, height);
                         const dataUrl = canvas.toDataURL('image/jpeg', quality);
-                        resolve({
-                            base64: dataUrl.split(',')[1],
-                            mimeType: 'image/jpeg'
-                        });
+                        const base64Data = dataUrl.split(',')[1];
+                        resolve({ base64Data, mimeType: 'image/jpeg' });
                     };
                     img.onerror = reject;
                     img.src = event.target.result;
@@ -2320,14 +2384,13 @@
             });
         }
 
-        function createThumbnailDataUrl(file, maxDimension = 540, quality = 0.65) {
-            return new Promise((resolve) => {
+        function createThumbnailDataUrl(file, maxDimension = 640, quality = 0.65) {
+            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = (event) => {
                     const img = new Image();
                     img.onload = () => {
-                        let width = img.width;
-                        let height = img.height;
+                        let { width, height } = img;
                         if (width > maxDimension || height > maxDimension) {
                             if (width > height) {
                                 height = Math.round((height * maxDimension) / width);
@@ -2344,10 +2407,10 @@
                         ctx.drawImage(img, 0, 0, width, height);
                         resolve(canvas.toDataURL('image/jpeg', quality));
                     };
-                    img.onerror = () => resolve(null);
+                    img.onerror = reject;
                     img.src = event.target.result;
                 };
-                reader.onerror = () => resolve(null);
+                reader.onerror = reject;
                 reader.readAsDataURL(file);
             });
         }
@@ -2357,10 +2420,11 @@
                 const reader = new FileReader();
                 reader.onload = () => {
                     const dataUrl = reader.result;
+                    const base64Data = dataUrl.split(',')[1];
                     resolve({
-                        base64: dataUrl.split(',')[1],
-                        mimeType: file.type || 'application/pdf',
-                        dataUrl
+                        base64Data,
+                        dataUrl,
+                        mimeType: file.type || 'application/pdf'
                     });
                 };
                 reader.onerror = reject;
@@ -2369,276 +2433,245 @@
         }
 
         async function fetchWithRetry(url, options, maxRetries = 4) {
-            const delays = [1000, 2000, 4000, 8000];
+            let delay = 1000;
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
                 try {
-                    const response = await fetch(url, options);
-                    if (response.ok) {
-                        return await response.json();
-                    }
-                    if (attempt === maxRetries) {
-                        throw new Error(`HTTP Error: ${response.status}`);
+                    const res = await fetch(url, options);
+                    if (res.ok) return res;
+                    if (res.status === 429 || res.status >= 500) {
+                        if (attempt === maxRetries) throw new Error(`HTTP ${res.status}`);
+                    } else {
+                        const errBody = await res.text();
+                        throw new Error(`HTTP ${res.status}: ${errBody}`);
                     }
                 } catch (err) {
                     if (attempt === maxRetries) throw err;
                 }
-                await new Promise(res => setTimeout(res, delays[attempt]));
+                await new Promise(r => setTimeout(r, delay));
+                delay *= 2;
             }
         }
 
-        // 共用 AI 發票 / PDF 解析輔助函式
-        async function analyzeReceiptFileWithAI(file) {
-            const isPdfFile = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-            let base64, mimeType, savedAttachmentDataUrl = null, savedAttachmentType = isPdfFile ? 'pdf' : 'image';
+        async function analyzeReceiptFileWithAI(file, targetMode = 'create') {
+            const isEditMode = targetMode === 'edit';
+            const bannerEl = isEditMode ? editAiScanningBanner : aiScanningBanner;
+            const triggerBtnEl = isEditMode ? editScanReceiptBtn : scanReceiptBtn;
 
-            if (isPdfFile) {
-                const pdfData = await readFileAsBase64(file);
-                base64 = pdfData.base64;
-                mimeType = 'application/pdf';
-                if (file.size <= 1.5 * 1024 * 1024) {
-                    savedAttachmentDataUrl = pdfData.dataUrl;
-                }
-            } else {
-                const [compressedForAI, savedThumb] = await Promise.all([
-                    compressImageToBase64(file),
-                    createThumbnailDataUrl(file)
-                ]);
-                base64 = compressedForAI.base64;
-                mimeType = compressedForAI.mimeType;
-                savedAttachmentDataUrl = savedThumb;
-            }
-
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
-
-            const langLabel = currentLang === 'en' ? 'English' : (currentLang === 'ms' ? 'Bahasa Melayu' : 'Traditional Chinese');
-            const customCatPromptPart = customCategories.length > 0
-                ? `\nCustom user categories also available: ${customCategories.map(c => `"${c.id}" (${c.name})`).join(', ')}.`
-                : '';
-            const validCatIds = ['food', 'transport', 'shopping', 'entertainment', 'housing', 'other', ...customCategories.map(c => c.id)];
-
-            const prompt = `Analyze this receipt or invoice (image or PDF) and extract the expense details.
-Return ONLY a JSON object with these exact keys:
-- "amount": number (the final total amount paid, e.g. 25.50. Must be a positive number).
-- "categoryId": string (must be strictly one of: ${validCatIds.map(id => `"${id}"`).join(', ')}).${customCatPromptPart}
-- "company": string (merchant or company name on the receipt, e.g. "Starbucks", "Grab", "TNB", or empty string if unknown).
-- "date": string (receipt date in YYYY-MM-DD format if visible on receipt, otherwise empty string "").
-- "note": string (short summary of items purchased in ${langLabel}, e.g. "Kopi & Nasi Lemak").`;
-
-            const payload = {
-                contents: [{
-                    role: "user",
-                    parts: [
-                        { text: prompt },
-                        { inlineData: { mimeType, data: base64 } }
-                    ]
-                }],
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            amount: { type: "NUMBER" },
-                            categoryId: { type: "STRING" },
-                            company: { type: "STRING" },
-                            date: { type: "STRING" },
-                            note: { type: "STRING" }
-                        },
-                        required: ["amount", "categoryId", "company", "date", "note"]
-                    }
-                }
-            };
-
-            const result = await fetchWithRetry(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!rawText) throw new Error('Empty AI response');
-
-            const parsed = JSON.parse(rawText);
-            const extractedAmount = parseFloat(parsed.amount);
-            if (isNaN(extractedAmount) || extractedAmount <= 0) {
-                throw new Error('Invalid extracted amount');
-            }
-
-            const matchedCatId = validCatIds.includes(parsed.categoryId) ? parsed.categoryId : 'other';
-            const extractedDate = (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date.trim()))
-                ? parsed.date.trim()
-                : '';
-
-            return {
-                amount: Math.round(extractedAmount * 100) / 100,
-                categoryId: matchedCatId,
-                company: (parsed.company || '').trim(),
-                date: extractedDate,
-                note: (parsed.note || '').trim(),
-                savedAttachmentDataUrl,
-                savedAttachmentType
-            };
-        }
-
-        async function handleReceiptUpload(file) {
-            if (!file) return;
-
-            scanReceiptBtn.disabled = true;
-            scanReceiptBtn.classList.add('opacity-60', 'cursor-not-allowed');
-            aiScanningBanner.classList.remove('hidden');
+            bannerEl.classList.remove('hidden');
+            triggerBtnEl.disabled = true;
+            triggerBtnEl.classList.add('opacity-60');
 
             try {
-                const analyzed = await analyzeReceiptFileWithAI(file);
-                const receiptDate = analyzed.date || dateInput.value || getTodayLocalDateString();
-                const driveUploadResult = await uploadReceiptToGoogleDrive(file, {
-                    date: receiptDate,
-                    company: analyzed.company,
-                    amount: analyzed.amount,
-                    category: getCategoryName(analyzed.categoryId)
+                const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+                let base64Data = '';
+                let mimeType = '';
+                let savedAttachmentDataUrl = null;
+                let savedAttachmentType = isPdf ? 'pdf' : 'image';
+
+                if (isPdf) {
+                    const pdfPayload = await readFileAsBase64(file);
+                    base64Data = pdfPayload.base64Data;
+                    mimeType = 'application/pdf';
+                    if (file.size <= 2 * 1024 * 1024) {
+                        savedAttachmentDataUrl = pdfPayload.dataUrl;
+                    }
+                } else {
+                    const [aiImg, previewUrl] = await Promise.all([
+                        compressImageToBase64(file),
+                        createThumbnailDataUrl(file)
+                    ]);
+                    base64Data = aiImg.base64Data;
+                    mimeType = aiImg.mimeType;
+                    savedAttachmentDataUrl = previewUrl;
+                }
+
+                const langHint = currentLang === 'zh' ? 'Traditional Chinese' : (currentLang === 'ms' ? 'Bahasa Melayu' : 'English');
+                const customCatDescriptions = customCategories.length > 0
+                    ? ` or one of user's custom categories (${customCategories.map(c => `"${c.id}": ${c.name}`).join(', ')})`
+                    : '';
+                const promptText = `Analyze this receipt or invoice (image or PDF) and extract the final total amount paid (in MYR / RM), the merchant/company name, the transaction date (YYYY-MM-DD), and classify it into one of these exact category IDs: "food", "transport", "shopping", "entertainment", "housing", "other"${customCatDescriptions}. Also provide a short item summary in ${langHint} (max 25 chars).`;
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${GEMINI_API_KEY}`;
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            role: "user",
+                            parts: [
+                                { text: promptText },
+                                { inlineData: { mimeType: mimeType, data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    amount: { type: "NUMBER", description: "Final total amount on the receipt" },
+                                    categoryId: { type: "STRING", description: "Category ID from available categories" },
+                                    date: { type: "STRING", description: "Receipt date in YYYY-MM-DD format if visible, otherwise empty string" },
+                                    company: { type: "STRING", description: "Merchant or company name on the receipt" },
+                                    note: { type: "STRING", description: "Short summary of purchased items" }
+                                },
+                                required: ["amount", "categoryId", "company", "note"]
+                            }
+                        }
+                    })
                 });
 
-                const newTransaction = {
-                    id: Date.now().toString(),
-                    amount: analyzed.amount,
-                    categoryId: analyzed.categoryId,
-                    date: receiptDate,
-                    company: analyzed.company,
-                    note: analyzed.note,
-                    receiptImage: analyzed.savedAttachmentDataUrl,
-                    receiptType: analyzed.savedAttachmentType,
-                    driveFileId: driveUploadResult ? driveUploadResult.fileId : null,
-                    driveFileUrl: driveUploadResult ? driveUploadResult.webViewLink : null,
-                    timestamp: Date.now()
-                };
+                const result = await response.json();
+                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error('Empty AI response');
 
-                transactions.push(newTransaction);
-                saveData();
+                const parsed = JSON.parse(rawText);
+                const extractedAmount = parseFloat(parsed.amount);
+                if (isNaN(extractedAmount) || extractedAmount <= 0) {
+                    throw new Error('Invalid extracted amount');
+                }
 
-                selectedCategoryId = analyzed.categoryId;
-                selectedMonthKey = receiptDate.slice(0, 7);
-                selectedYearKey = receiptDate.slice(0, 4);
-                renderCategoryButtons();
-                updateChart();
-                renderTransactionList();
+                const validCatIds = getAllCategories().map(c => c.id);
+                const finalCatId = validCatIds.includes(parsed.categoryId) ? parsed.categoryId : 'other';
+                const finalCompany = (parsed.company || '').trim();
+                const finalNote = (parsed.note || '').trim();
+                const extractedDate = (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date.trim()))
+                    ? parsed.date.trim()
+                    : (isEditMode ? editDateInput.value : getTodayLocalDateString());
 
-                const catName = getCategoryName(analyzed.categoryId);
-                showToast(t('toastReceiptSuccess', catName, formatAmount(newTransaction.amount)), '📸');
+                // 若已授權 Google Drive，自動將原始發票檔案上傳至 Google Drive
+                let driveUploadInfo = null;
+                if (isGoogleDriveConnected()) {
+                    driveUploadInfo = await uploadReceiptToGoogleDrive(file, {
+                        date: extractedDate,
+                        company: finalCompany,
+                        amount: extractedAmount
+                    });
+                }
+
+                if (isEditMode) {
+                    setCentsInputFromNumber(editAmountInput, extractedAmount);
+                    editingCategoryId = finalCatId;
+                    renderEditCategoryButtons();
+                    editDateInput.value = extractedDate;
+                    if (finalCompany) editCompanyInput.value = finalCompany;
+                    if (finalNote) editNoteInput.value = finalNote;
+
+                    if (savedAttachmentDataUrl) {
+                        editingReceiptDataUrl = savedAttachmentDataUrl;
+                        editingReceiptType = savedAttachmentType;
+                        editReceiptStatusBadge.classList.remove('hidden');
+                    }
+                    if (driveUploadInfo) {
+                        editingDriveFileUrl = driveUploadInfo.webViewLink;
+                        editReceiptStatusBadge.classList.remove('hidden');
+                    }
+                    showToast(t('editReceiptScanSuccess'), '✨');
+                } else {
+                    const newTransaction = {
+                        id: Date.now().toString(),
+                        amount: extractedAmount,
+                        categoryId: finalCatId,
+                        date: extractedDate,
+                        company: finalCompany,
+                        note: finalNote,
+                        receiptImage: savedAttachmentDataUrl,
+                        receiptType: savedAttachmentType,
+                        driveFileUrl: driveUploadInfo ? driveUploadInfo.webViewLink : null,
+                        timestamp: Date.now()
+                    };
+
+                    transactions.unshift(newTransaction);
+                    selectedCategoryId = finalCatId;
+                    if (filterMode === 'month') {
+                        selectedMonthKey = extractedDate.slice(0, 7);
+                    } else if (filterMode === 'year') {
+                        selectedYearKey = extractedDate.slice(0, 4);
+                    }
+                    renderCategoryButtons();
+                    saveData();
+                    updateUI();
+
+                    const catName = getCategoryName(finalCatId);
+                    showToast(t('toastReceiptSuccess', catName, formatAmount(extractedAmount)), '📸');
+                }
             } catch (err) {
-                console.error('AI 發票辨識失敗:', err);
+                console.error('AI 發票辨識錯誤:', err);
                 showToast(t('toastReceiptError'), '⚠️');
             } finally {
-                scanReceiptBtn.disabled = false;
-                scanReceiptBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-                aiScanningBanner.classList.add('hidden');
-                receiptFileInput.value = '';
+                bannerEl.classList.add('hidden');
+                triggerBtnEl.disabled = false;
+                triggerBtnEl.classList.remove('opacity-60');
             }
         }
 
         // ==========================================
-        // 10. 互動事件處理 (新增、編輯、刪除、多帳號、匯出 Excel)
+        // 9. 新增、編輯與刪除支出邏輯
         // ==========================================
-        scanReceiptBtn.addEventListener('click', () => {
-            receiptFileInput.click();
-        });
-
-        receiptFileInput.addEventListener('change', (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (file) {
-                handleReceiptUpload(file);
-            }
-        });
-
-        // 新增自訂類別按鈕事件
-        saveNewCategoryBtn.addEventListener('click', handleAddCustomCategory);
-        cancelNewCategoryBtn.addEventListener('click', () => {
-            closeCustomCategoryBox();
-            renderCategoryButtons();
-        });
-        newCategoryNameInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddCustomCategory();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                closeCustomCategoryBox();
-                renderCategoryButtons();
-            }
-        });
-
-        // 新增支出表單送出
         expenseForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            
-            const amountVal = parseCentsInputToNumber(amountInput.value);
-            if (isNaN(amountVal) || amountVal <= 0) {
+            const amount = parseCentsInputToNumber(amountInput.value);
+
+            if (isNaN(amount) || amount <= 0) {
                 showToast(t('toastInvalidAmount'), '⚠️');
                 amountInput.focus();
                 return;
             }
 
-            const chosenDate = dateInput.value || getTodayLocalDateString();
-            const companyText = companyInput.value.trim();
-            const noteText = noteInput.value.trim();
+            const dateStr = dateInput.value || getTodayLocalDateString();
+            const companyStr = companyInput.value.trim();
+
             const newTransaction = {
                 id: Date.now().toString(),
-                amount: Math.round(amountVal * 100) / 100,
+                amount: amount,
                 categoryId: selectedCategoryId,
-                date: chosenDate,
-                company: companyText,
-                note: noteText,
+                date: dateStr,
+                company: companyStr,
+                note: noteInput.value.trim(),
                 timestamp: Date.now()
             };
 
-            transactions.push(newTransaction);
+            transactions.unshift(newTransaction);
+            if (filterMode === 'month') {
+                selectedMonthKey = dateStr.slice(0, 7);
+            } else if (filterMode === 'year') {
+                selectedYearKey = dateStr.slice(0, 4);
+            }
             saveData();
+            updateUI();
 
-            // 自動切換至新增紀錄所屬的月份與年份以便即時檢視
-            selectedMonthKey = chosenDate.slice(0, 7);
-            selectedYearKey = chosenDate.slice(0, 4);
-
-            // 重置輸入框
             amountInput.value = '';
             companyInput.value = '';
             noteInput.value = '';
-            amountInput.blur(); // 手機上自動收起鍵盤
-
-            // 更新畫面
-            updateChart();
-            renderTransactionList();
+            amountInput.blur();
 
             const catName = getCategoryName(selectedCategoryId);
-            showToast(t('toastAdded', catName, formatAmount(newTransaction.amount)), '✅');
+            showToast(t('toastAdded', catName, formatAmount(amount)), '✅');
         });
 
-        // 刪除單筆紀錄
-        window.deleteTransaction = function(id) {
-            transactions = transactions.filter(tItem => tItem.id !== id);
+        function deleteTransaction(id) {
+            transactions = transactions.filter(item => item.id !== id);
             saveData();
-            updateChart();
-            renderTransactionList();
+            updateUI();
             showToast(t('toastDeleted'), '🗑️');
-        };
+        }
 
-        // 編輯消費紀錄類別按鈕渲染
+        // 編輯消費紀錄相關函式
         function renderEditCategoryButtons() {
             editCategoryGrid.innerHTML = '';
-            const selectableCats = [
-                ...CATEGORIES.filter(c => c.id !== 'other'),
-                ...customCategories
-            ];
-            selectableCats.forEach(cat => {
+            getAllCategories().forEach(cat => {
                 const isSelected = cat.id === editingCategoryId;
                 const catName = getCategoryName(cat.id);
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = `btn-press flex flex-col items-center justify-center p-2 rounded-2xl border-2 transition cursor-pointer ${
+                btn.className = `btn-press flex flex-col items-center justify-center p-2 rounded-xl border-2 transition cursor-pointer ${
                     isSelected
                         ? `${cat.bgLight} ${cat.borderCol} ${cat.textCol} shadow-xs font-bold`
-                        : 'bg-gray-50 border-transparent text-gray-600 hover:bg-gray-100'
+                        : 'bg-white border-gray-100 text-gray-600 hover:bg-gray-50'
                 }`;
                 btn.innerHTML = `
-                    <span class="text-xl mb-0.5">${cat.emoji}</span>
-                    <span class="text-[11px] truncate w-full text-center">${catName}</span>
+                    <span class="text-lg mb-0.5">${cat.emoji}</span>
+                    <span class="text-[11px] tracking-tight text-center leading-tight line-clamp-1">${escapeHTML(catName)}</span>
                 `;
                 btn.addEventListener('click', () => {
                     editingCategoryId = cat.id;
@@ -2648,105 +2681,33 @@ Return ONLY a JSON object with these exact keys:
             });
         }
 
-        function updateEditReceiptBadgeUI() {
+        function openEditModal(item) {
+            editTxIdInput.value = item.id;
+            setCentsInputFromNumber(editAmountInput, item.amount);
+            editingCategoryId = item.categoryId || 'other';
+            editingReceiptDataUrl = item.receiptImage || null;
+            editingReceiptType = item.receiptType || (item.receiptImage && item.receiptImage.startsWith('data:application/pdf') ? 'pdf' : 'image');
+            editingDriveFileUrl = item.driveFileUrl || null;
+
             if (editingReceiptDataUrl || editingDriveFileUrl) {
                 editReceiptStatusBadge.classList.remove('hidden');
             } else {
                 editReceiptStatusBadge.classList.add('hidden');
             }
-        }
 
-        async function handleEditReceiptUpload(file) {
-            if (!file) return;
-
-            editScanReceiptBtn.disabled = true;
-            editScanReceiptBtn.classList.add('opacity-60', 'cursor-not-allowed');
-            editAiScanningBanner.classList.remove('hidden');
-
-            try {
-                const analyzed = await analyzeReceiptFileWithAI(file);
-                const driveUploadResult = await uploadReceiptToGoogleDrive(file, {
-                    date: analyzed.date || editDateInput.value || getTodayLocalDateString(),
-                    company: analyzed.company,
-                    amount: analyzed.amount,
-                    category: getCategoryName(analyzed.categoryId)
-                });
-
-                setCentsInputFromNumber(editAmountInput, analyzed.amount);
-                editingCategoryId = analyzed.categoryId;
-                renderEditCategoryButtons();
-                if (analyzed.date) {
-                    editDateInput.value = analyzed.date;
-                }
-                if (analyzed.company) {
-                    editCompanyInput.value = analyzed.company;
-                }
-                if (analyzed.note) {
-                    editNoteInput.value = analyzed.note;
-                }
-                editingReceiptDataUrl = analyzed.savedAttachmentDataUrl;
-                editingReceiptType = analyzed.savedAttachmentType;
-                if (driveUploadResult) {
-                    editingDriveFileUrl = driveUploadResult.webViewLink;
-                }
-                updateEditReceiptBadgeUI();
-
-                showToast(t('editReceiptScanSuccess'), '📸');
-            } catch (err) {
-                console.error('編輯視窗 AI 發票辨識失敗:', err);
-                showToast(t('toastReceiptError'), '⚠️');
-            } finally {
-                editScanReceiptBtn.disabled = false;
-                editScanReceiptBtn.classList.remove('opacity-60', 'cursor-not-allowed');
-                editAiScanningBanner.classList.add('hidden');
-                editReceiptFileInput.value = '';
-            }
-        }
-
-        editScanReceiptBtn.addEventListener('click', () => {
-            editReceiptFileInput.click();
-        });
-
-        editReceiptFileInput.addEventListener('change', (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (file) {
-                handleEditReceiptUpload(file);
-            }
-        });
-
-        editRemoveReceiptBtn.addEventListener('click', () => {
-            editingReceiptDataUrl = null;
-            editingReceiptType = null;
-            editingDriveFileUrl = null;
-            updateEditReceiptBadgeUI();
-        });
-
-        // 開啟編輯單筆消費紀錄彈窗
-        window.openEditTransactionModal = function(id) {
-            const item = transactions.find(tx => tx.id === id);
-            if (!item) return;
-
-            editTxIdInput.value = item.id;
-            setCentsInputFromNumber(editAmountInput, item.amount);
-            editingCategoryId = item.categoryId || 'food';
             editDateInput.value = getTxDateStr(item);
             editCompanyInput.value = getTransactionCompany(item);
             editNoteInput.value = getTransactionNote(item);
-            editingReceiptDataUrl = item.receiptImage || null;
-            editingReceiptType = item.receiptType || null;
-            editingDriveFileUrl = item.driveFileUrl || null;
-
             renderEditCategoryButtons();
-            updateEditReceiptBadgeUI();
+
             editTransactionModal.classList.remove('hidden');
             setTimeout(() => {
                 editTransactionModal.classList.remove('opacity-0');
                 editTransactionModalContent.classList.remove('scale-95');
-                editAmountInput.focus();
             }, 10);
-        };
+        }
 
-        function closeEditTransactionModal() {
+        function closeEditModal() {
             editTransactionModal.classList.add('opacity-0');
             editTransactionModalContent.classList.add('scale-95');
             setTimeout(() => {
@@ -2754,255 +2715,380 @@ Return ONLY a JSON object with these exact keys:
             }, 200);
         }
 
-        editCloseTopBtn.addEventListener('click', closeEditTransactionModal);
-        editCancelBtn.addEventListener('click', closeEditTransactionModal);
-        editTransactionModal.addEventListener('click', (e) => {
-            if (e.target === editTransactionModal) closeEditTransactionModal();
-        });
-
-        // 儲存編輯後的消費紀錄
         editTransactionForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            const id = editTxIdInput.value;
-            const amountVal = parseCentsInputToNumber(editAmountInput.value);
+            const targetId = editTxIdInput.value;
+            const newAmount = parseCentsInputToNumber(editAmountInput.value);
 
-            if (isNaN(amountVal) || amountVal <= 0) {
+            if (isNaN(newAmount) || newAmount <= 0) {
                 showToast(t('toastInvalidAmount'), '⚠️');
                 editAmountInput.focus();
                 return;
             }
 
-            const idx = transactions.findIndex(tx => tx.id === id);
-            if (idx === -1) return;
+            const idx = transactions.findIndex(tx => tx.id === targetId);
+            if (idx !== -1) {
+                const updatedDate = editDateInput.value || getTxDateStr(transactions[idx]);
+                const updatedCompany = editCompanyInput.value.trim();
+                const updatedNote = editNoteInput.value.trim();
 
-            const updatedDate = editDateInput.value || getTxDateStr(transactions[idx]);
-            const updatedCompany = editCompanyInput.value.trim();
-            const updatedNote = editNoteInput.value.trim();
+                transactions[idx] = {
+                    ...transactions[idx],
+                    amount: newAmount,
+                    categoryId: editingCategoryId,
+                    date: updatedDate,
+                    company: updatedCompany,
+                    note: updatedNote,
+                    receiptImage: editingReceiptDataUrl,
+                    receiptType: editingReceiptDataUrl ? editingReceiptType : null,
+                    driveFileUrl: editingDriveFileUrl,
+                    companyKey: undefined,
+                    noteKey: undefined
+                };
 
-            transactions[idx] = {
-                ...transactions[idx],
-                amount: Math.round(amountVal * 100) / 100,
-                categoryId: editingCategoryId,
-                date: updatedDate,
-                company: updatedCompany,
-                companyKey: undefined,
-                note: updatedNote,
-                noteKey: undefined,
-                receiptImage: editingReceiptDataUrl,
-                receiptType: editingReceiptType,
-                driveFileUrl: editingDriveFileUrl
-            };
+                if (filterMode === 'month') {
+                    selectedMonthKey = updatedDate.slice(0, 7);
+                } else if (filterMode === 'year') {
+                    selectedYearKey = updatedDate.slice(0, 4);
+                }
 
-            saveData();
-            selectedMonthKey = updatedDate.slice(0, 7);
-            selectedYearKey = updatedDate.slice(0, 4);
+                saveData();
+                updateUI();
+                closeEditModal();
+                showToast(t('toastUpdated'), '✅');
+            }
+        });
 
-            updateChart();
-            renderTransactionList();
-            closeEditTransactionModal();
-            showToast(t('toastUpdated'), '✅');
+        editCloseTopBtn.addEventListener('click', closeEditModal);
+        editCancelBtn.addEventListener('click', closeEditModal);
+        editTransactionModal.addEventListener('click', (e) => {
+            if (e.target === editTransactionModal) closeEditModal();
         });
 
         // ==========================================
-        // 多帳號管理功能
+        // 10. 更新畫面 (總金額、每月預算、圓餅圖、明細列表)
         // ==========================================
-        function renderAccountSwitcher() {
-            if (!accountSwitcherBar) return;
-            accountSwitcherBar.innerHTML = accounts.map(acc => {
-                const isActive = acc.id === activeAccountId;
-                return `
-                    <button type="button" onclick="switchAccount('${acc.id}')"
-                        class="btn-press shrink-0 px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                            isActive
-                                ? 'bg-white text-indigo-700 shadow-sm'
-                                : 'bg-white/15 hover:bg-white/25 text-white/90'
-                        }">
-                        <span>${acc.avatar || '👤'}</span>
-                        <span>${escapeHtml(acc.name)}</span>
-                    </button>
-                `;
-            }).join('');
-        }
+        function updateUI() {
+            updatePeriodControlsUI();
+            const filteredTx = getFilteredTransactions();
 
-        window.switchAccount = function(accId) {
-            if (accId === activeAccountId) return;
-            const target = accounts.find(a => a.id === accId);
-            if (!target) return;
+            const currentMonthPrefix = getCurrentMonthKey();
+            const currentMonthTotal = transactions
+                .filter(item => getTxDateStr(item).startsWith(currentMonthPrefix))
+                .reduce((sum, item) => sum + item.amount, 0);
 
-            // 先保存目前帳號最新狀態
-            saveData(true);
-            activeAccountId = accId;
-            syncStateFromActiveAccount();
-            saveData();
+            totalAmountDisplay.textContent = formatAmount(currentMonthTotal);
+            budgetAmountDisplay.textContent = formatAmount(monthlyBudget);
 
-            const activeAcc = getActiveAccount();
-            document.getElementById('appTitle').textContent = t('userAppTitle', activeAcc ? activeAcc.name : t('defaultAccountName'));
+            const usagePercent = monthlyBudget > 0 ? (currentMonthTotal / monthlyBudget) * 100 : 0;
+            const cappedWidth = Math.min(usagePercent, 100);
+            budgetProgressBar.style.width = `${cappedWidth}%`;
 
-            renderAccountSwitcher();
-            updateChart();
-            renderTransactionList();
-            showToast(t('toastAccountSwitched', `${target.avatar || '👤'} ${target.name}`), '👤');
-        };
+            if (currentMonthTotal > monthlyBudget) {
+                headerBanner.className = 'bg-gradient-to-br from-red-600 via-red-700 to-rose-800 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
+                budgetProgressBar.className = 'bg-white h-full rounded-full transition-all duration-500';
+                overBudgetBadge.classList.remove('hidden');
+                const overAmount = formatAmount(currentMonthTotal - monthlyBudget);
+                budgetRemainingText.textContent = t('budgetOver', overAmount);
+                budgetRemainingText.className = 'font-extrabold text-yellow-200';
+            } else {
+                headerBanner.className = 'bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-700 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
+                overBudgetBadge.classList.add('hidden');
+                const remainingAmount = formatAmount(monthlyBudget - currentMonthTotal);
+                budgetRemainingText.textContent = t('budgetRemaining', remainingAmount);
+                budgetRemainingText.className = 'font-bold text-white';
 
-        function renderAccountsModalList() {
-            accountsListContainer.innerHTML = accounts.map(acc => {
-                const isActive = acc.id === activeAccountId;
-                const txCount = Array.isArray(acc.transactions) ? acc.transactions.length : 0;
-                const budgetVal = acc.monthlyBudget || 3000;
-                return `
-                    <div class="p-3 rounded-2xl border-2 ${isActive ? 'border-indigo-500 bg-indigo-50/50' : 'border-gray-100 bg-gray-50'} flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1" onclick="switchAccount('${acc.id}'); closeAccountsModal();">
-                            <span class="w-10 h-10 rounded-xl bg-white shadow-xs flex items-center justify-center text-xl shrink-0">${acc.avatar || '👤'}</span>
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-sm font-bold text-gray-800 truncate">${escapeHtml(acc.name)}</span>
-                                    ${isActive ? `<span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full shrink-0">${t('activeAccountBadge')}</span>` : ''}
-                                </div>
-                                <p class="text-xs text-gray-500 truncate mt-0.5">${t('monthlyBudgetLabel')}: RM ${formatAmount(budgetVal)} · ${t('recordCount', txCount)}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="promptRenameAccount('${acc.id}')" class="px-2.5 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-100 rounded-lg transition cursor-pointer">
-                                ${t('renameAccountBtn')}
-                            </button>
-                            ${accounts.length > 1 ? `
-                                <button type="button" onclick="confirmDeleteAccount('${acc.id}')" class="px-2.5 py-1 text-xs font-semibold text-red-500 hover:bg-red-50 rounded-lg transition cursor-pointer">
-                                    ${t('deleteAccountBtn')}
-                                </button>
-                            ` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function openAccountsModal() {
-            renderAccountsModalList();
-            accountsModal.classList.remove('hidden');
-            setTimeout(() => {
-                accountsModal.classList.remove('opacity-0');
-                accountsModalContent.classList.remove('scale-95');
-            }, 10);
-        }
-
-        window.closeAccountsModal = function() {
-            accountsModal.classList.add('opacity-0');
-            accountsModalContent.classList.add('scale-95');
-            setTimeout(() => {
-                accountsModal.classList.add('hidden');
-            }, 200);
-        };
-
-        window.promptRenameAccount = function(accId) {
-            const acc = accounts.find(a => a.id === accId);
-            if (!acc) return;
-            const newName = window.prompt(t('renameAccountBtn'), acc.name);
-            if (newName && newName.trim()) {
-                acc.name = newName.trim();
-                acc.isDefaultName = false;
-                saveData();
-                if (acc.id === activeAccountId) {
-                    document.getElementById('appTitle').textContent = t('userAppTitle', acc.name);
+                if (usagePercent >= 80) {
+                    budgetProgressBar.className = 'bg-amber-300 h-full rounded-full transition-all duration-500';
+                } else {
+                    budgetProgressBar.className = 'bg-emerald-400 h-full rounded-full transition-all duration-500';
                 }
-                renderAccountSwitcher();
-                renderAccountsModalList();
-                showToast(t('toastAccountRenamed', acc.name), '✏️');
             }
-        };
 
-        window.confirmDeleteAccount = function(accId) {
-            if (accounts.length <= 1) {
-                showToast(t('toastCannotDeleteLastAccount'), '⚠️');
+            const periodSum = filteredTx.reduce((sum, item) => sum + item.amount, 0);
+            periodTotalAmount.textContent = formatAmount(periodSum);
+            recordCountBadge.textContent = t('recordCount', filteredTx.length);
+
+            if (filteredTx.length === 0) {
+                chartContainerWrapper.classList.add('hidden');
+                emptyChartState.classList.remove('hidden');
+                emptyListState.classList.remove('hidden');
+                transactionList.innerHTML = '';
                 return;
             }
-            const acc = accounts.find(a => a.id === accId);
-            if (!acc) return;
 
-            pendingConfirmAction = 'delete_account';
-            pendingDeleteAccountId = accId;
-            document.getElementById('modalTitle').textContent = t('deleteAccountModalTitle');
-            document.getElementById('modalDesc').textContent = t('deleteAccountModalDesc', acc.name);
-            modalConfirmBtn.textContent = t('deleteAccountConfirmBtn');
-            closeAccountsModal();
-            openConfirmModal();
-        };
+            chartContainerWrapper.classList.remove('hidden');
+            emptyChartState.classList.add('hidden');
+            emptyListState.classList.add('hidden');
 
-        manageAccountsBtn.addEventListener('click', openAccountsModal);
-        quickAddAccountBtn.addEventListener('click', () => {
-            openAccountsModal();
-            setTimeout(() => newAccountNameInput.focus(), 100);
-        });
-        accountsCloseTopBtn.addEventListener('click', closeAccountsModal);
-        accountsModal.addEventListener('click', (e) => {
-            if (e.target === accountsModal) closeAccountsModal();
-        });
+            const categoryTotals = {};
+            getAllCategories().forEach(c => categoryTotals[c.id] = 0);
+            filteredTx.forEach(item => {
+                if (categoryTotals[item.categoryId] !== undefined) {
+                    categoryTotals[item.categoryId] += item.amount;
+                } else {
+                    categoryTotals[item.categoryId] = item.amount;
+                }
+            });
 
-        addAccountForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const nameVal = newAccountNameInput.value.trim();
-            if (!nameVal) return;
+            const activeCategories = getAllCategories()
+                .map(cat => ({
+                    ...cat,
+                    name: getCategoryName(cat.id),
+                    total: categoryTotals[cat.id] || 0,
+                    percentage: periodSum > 0 ? (((categoryTotals[cat.id] || 0) / periodSum) * 100).toFixed(1) : 0
+                }))
+                .filter(cat => cat.total > 0)
+                .sort((a, b) => b.total - a.total);
 
-            const avatarVal = newAccountAvatar.value || '👤';
-            const budgetVal = parseFloat(newAccountBudgetInput.value);
-            const validBudget = (!isNaN(budgetVal) && budgetVal > 0) ? Math.round(budgetVal * 100) / 100 : 3000;
+            renderPieChart(activeCategories);
+            renderCategoryBreakdown(activeCategories);
+            renderTransactionList(filteredTx);
+        }
 
-            // 先保存目前帳號資料再切換到新帳號
-            saveData(true);
+        function renderPieChart(activeCategories) {
+            const ctx = document.getElementById('expensePieChart').getContext('2d');
+            const labels = activeCategories.map(c => `${c.emoji} ${c.name}`);
+            const dataValues = activeCategories.map(c => c.total);
+            const backgroundColors = activeCategories.map(c => c.color);
 
-            const newAcc = {
-                id: 'acc_' + Date.now(),
-                name: nameVal,
-                isDefaultName: false,
-                avatar: avatarVal,
-                monthlyBudget: validBudget,
-                transactions: []
-            };
+            if (pieChartInstance) {
+                pieChartInstance.destroy();
+            }
 
-            accounts.push(newAcc);
-            activeAccountId = newAcc.id;
-            syncStateFromActiveAccount();
-            saveData();
+            pieChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: backgroundColors,
+                        borderWidth: 3,
+                        borderColor: '#ffffff',
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '62%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                            padding: 12,
+                            cornerRadius: 12,
+                            titleFont: { size: 13, family: "'Inter', 'Noto Sans TC', sans-serif" },
+                            bodyFont: { size: 14, weight: 'bold', family: "'Inter', 'Noto Sans TC', sans-serif" },
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed;
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const pct = ((val / total) * 100).toFixed(1);
+                                    return ` RM ${formatAmount(val)} (${pct}%)`;
+                                }
+                            }
+                        }
+                    },
+                    animation: {
+                        animateScale: true,
+                        duration: 450
+                    }
+                }
+            });
+        }
 
-            document.getElementById('appTitle').textContent = t('userAppTitle', newAcc.name);
+        function renderCategoryBreakdown(activeCategories) {
+            categoryBreakdown.innerHTML = '';
+            activeCategories.forEach(cat => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-gray-50/80 hover:bg-gray-100/80 transition';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${cat.color}"></span>
+                        <span class="text-base">${cat.emoji}</span>
+                        <span class="text-sm font-semibold text-gray-700 truncate">${escapeHTML(cat.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-white text-gray-600 shadow-2xs">${cat.percentage}%</span>
+                        <span class="text-sm font-bold text-gray-800 w-24 text-right">RM ${formatAmount(cat.total)}</span>
+                    </div>
+                `;
+                categoryBreakdown.appendChild(row);
+            });
+        }
 
-            newAccountNameInput.value = '';
-            renderAccountSwitcher();
-            renderAccountsModalList();
-            updateChart();
-            renderTransactionList();
-            closeAccountsModal();
-            showToast(t('toastAccountAdded', `${avatarVal} ${nameVal}`), '🎉');
-        });
+        function renderTransactionList(filteredTx) {
+            transactionList.innerHTML = '';
+            const sortedTx = [...filteredTx].sort((a, b) => {
+                const dateCmp = getTxDateStr(b).localeCompare(getTxDateStr(a));
+                if (dateCmp !== 0) return dateCmp;
+                return (b.timestamp || 0) - (a.timestamp || 0);
+            });
 
-        // 發票相片 / PDF 預覽視窗控制
-        window.openReceiptPreview = function(id) {
-            const item = transactions.find(tItem => tItem.id === id);
-            if (!item || (!item.receiptImage && !item.driveFileUrl)) return;
+            sortedTx.forEach(item => {
+                const cat = getCategoryById(item.categoryId);
+                const catName = getCategoryName(cat.id);
+                const companyText = getTransactionCompany(item);
+                const noteText = getTransactionNote(item);
+                const displayDate = getTxDateStr(item);
+                const hasReceipt = Boolean(item.receiptImage || item.driveFileUrl);
+                const isPdfReceipt = hasReceipt && (item.receiptType === 'pdf' || (item.receiptImage && item.receiptImage.startsWith('data:application/pdf')));
 
-            // 若本地無縮圖但有 Google Drive 雲端連結，直接開啟 Drive 原檔
+                const el = document.createElement('div');
+                el.className = 'py-3.5 flex items-center justify-between gap-2.5 group';
+                el.innerHTML = `
+                    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        ${hasReceipt ? `
+                        <button type="button" class="receipt-thumb-btn relative w-11 h-11 rounded-2xl overflow-hidden border-2 ${isPdfReceipt ? 'border-red-200 bg-red-50 hover:border-red-400' : 'border-indigo-200 bg-gray-100 hover:border-indigo-500'} shrink-0 shadow-xs transition cursor-pointer flex items-center justify-center" title="${isPdfReceipt ? t('viewPdfBadge') : t('viewPhotoBadge')}">
+                            ${isPdfReceipt
+                                ? `<div class="flex flex-col items-center justify-center text-red-600"><span class="text-base leading-none">📄</span><span class="text-[9px] font-extrabold mt-0.5">PDF</span></div>`
+                                : (item.receiptImage
+                                    ? `<img src="${item.receiptImage}" alt="Receipt" class="w-full h-full object-cover"><span class="absolute bottom-0 right-0 bg-indigo-600 text-white text-[9px] px-1 rounded-tl-md leading-tight">📷</span>`
+                                    : `<div class="flex flex-col items-center justify-center text-emerald-700"><span class="text-base leading-none">☁️</span><span class="text-[9px] font-extrabold mt-0.5">Drive</span></div>`
+                                  )
+                            }
+                            ${item.driveFileUrl ? `<span class="absolute top-0 left-0 bg-emerald-600 text-white text-[8px] px-1 rounded-br-md leading-tight" title="Google Drive">☁️</span>` : ''}
+                        </button>` : ''}
+                        <div class="w-11 h-11 rounded-2xl ${cat.bgLight} flex items-center justify-center text-xl shrink-0">
+                            ${cat.emoji}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-gray-800 text-sm sm:text-base">${escapeHTML(catName)}</span>
+                                ${companyText ? `<span class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md truncate max-w-[150px]">🏢 ${escapeHTML(companyText)}</span>` : ''}
+                                <span class="text-xs text-gray-400">· ${displayDate}</span>
+                            </div>
+                            <p class="text-xs text-gray-500 truncate mt-0.5">
+                                ${noteText ? escapeHTML(noteText) : (companyText ? escapeHTML(companyText) : escapeHTML(catName))}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <span class="font-extrabold text-gray-800 text-sm sm:text-base mr-0.5">RM ${formatAmount(item.amount)}</span>
+                        <button type="button" class="edit-btn w-8 h-8 rounded-full text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition cursor-pointer" title="${t('editModalTitle')}">
+                            ✏️
+                        </button>
+                        <button type="button" class="delete-btn w-8 h-8 rounded-full text-gray-400 hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition cursor-pointer" title="Delete">
+                            ✕
+                        </button>
+                    </div>
+                `;
+
+                if (hasReceipt) {
+                    const thumbBtn = el.querySelector('.receipt-thumb-btn');
+                    thumbBtn.addEventListener('click', () => openReceiptPreview(item, catName));
+                }
+
+                const editBtn = el.querySelector('.edit-btn');
+                editBtn.addEventListener('click', () => openEditModal(item));
+
+                const delBtn = el.querySelector('.delete-btn');
+                delBtn.addEventListener('click', () => deleteTransaction(item.id));
+
+                transactionList.appendChild(el);
+            });
+        }
+
+        // ==========================================
+        // 11. 匯出 Excel 功能 (A1:No, B1:日期, C1:公司名字, D1:類別, E1:金額, F1:注)
+        // ==========================================
+        function exportTransactionsToExcel() {
+            const filteredTx = getFilteredTransactions();
+            if (!filteredTx || filteredTx.length === 0) {
+                showToast(t('toastNoDataToExport'), '⚠️');
+                return;
+            }
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Excel library not loaded', '⚠️');
+                return;
+            }
+
+            const sortedTx = [...filteredTx].sort((a, b) => {
+                const dateCmp = getTxDateStr(a).localeCompare(getTxDateStr(b));
+                if (dateCmp !== 0) return dateCmp;
+                return (a.timestamp || 0) - (b.timestamp || 0);
+            });
+
+            const headerRow = [
+                t('excelColNo'),
+                t('excelColDate'),
+                t('excelColCompany'),
+                t('excelColCategory'),
+                t('excelColAmount'),
+                t('excelColNote')
+            ];
+
+            const rows = sortedTx.map((item, idx) => [
+                idx + 1,
+                getTxDateStr(item),
+                getTransactionCompany(item),
+                getCategoryName(item.categoryId),
+                Number(Number(item.amount || 0).toFixed(2)),
+                getTransactionNote(item)
+            ]);
+
+            const worksheetData = [headerRow, ...rows];
+            const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+
+            for (let r = 1; r <= rows.length; r++) {
+                const cellRef = XLSX.utils.encode_cell({ r, c: 4 });
+                if (worksheet[cellRef]) {
+                    worksheet[cellRef].z = '#,##0.00';
+                }
+            }
+
+            worksheet['!cols'] = [
+                { wch: 6 },
+                { wch: 14 },
+                { wch: 24 },
+                { wch: 16 },
+                { wch: 14 },
+                { wch: 28 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, t('excelSheetName'));
+
+            const activeAcc = getActiveAccount();
+            const safeAccName = (activeAcc ? getAccountDisplayName(activeAcc) : 'Account').replace(/[/\\?%*:|"<>]/g, '_');
+            const periodTag = filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All');
+            const fileName = `${safeAccName}_${periodTag}_${getTodayLocalDateString()}.xlsx`;
+
+            XLSX.writeFile(workbook, fileName);
+            showToast(t('toastExcelExported', rows.length), '📥');
+        }
+
+        exportExcelBtn.addEventListener('click', exportTransactionsToExcel);
+
+        // ==========================================
+        // 12. 發票相片 / PDF 大圖預覽對話框
+        // ==========================================
+        function openReceiptPreview(item, catName) {
+            if (!item.receiptImage && !item.driveFileUrl) return;
             if (!item.receiptImage && item.driveFileUrl) {
                 window.open(item.driveFileUrl, '_blank', 'noopener,noreferrer');
                 return;
             }
-
-            const catName = getCategoryName(item.categoryId);
+            const isPdf = item.receiptType === 'pdf' || item.receiptImage.startsWith('data:application/pdf');
             const companyText = getTransactionCompany(item);
             const noteText = getTransactionNote(item);
-            const dateStr = getTxDateStr(item);
-            const isPdf = item.receiptType === 'pdf' || item.receiptImage.startsWith('data:application/pdf');
-
-            receiptModalTitleText.textContent = isPdf ? t('pdfModalTitle') : t('receiptModalTitle');
 
             if (isPdf) {
+                receiptModalTitleText.textContent = t('pdfModalTitle');
                 receiptPreviewImg.classList.add('hidden');
                 receiptPreviewImg.src = '';
-                receiptPreviewPdf.classList.remove('hidden');
                 receiptPreviewPdf.src = item.receiptImage;
+                receiptPreviewPdf.classList.remove('hidden');
             } else {
+                receiptModalTitleText.textContent = t('receiptModalTitle');
                 receiptPreviewPdf.classList.add('hidden');
                 receiptPreviewPdf.src = '';
-                receiptPreviewImg.classList.remove('hidden');
                 receiptPreviewImg.src = item.receiptImage;
+                receiptPreviewImg.classList.remove('hidden');
             }
 
             if (item.driveFileUrl) {
@@ -3010,22 +3096,19 @@ Return ONLY a JSON object with these exact keys:
                 receiptDriveOpenLink.classList.remove('hidden');
                 receiptDriveOpenLink.classList.add('inline-flex');
             } else {
+                receiptDriveOpenLink.href = '#';
                 receiptDriveOpenLink.classList.add('hidden');
                 receiptDriveOpenLink.classList.remove('inline-flex');
-                receiptDriveOpenLink.href = '#';
             }
 
-            const detailParts = [catName, `RM ${formatAmount(item.amount)}`, dateStr];
-            if (companyText) detailParts.push(companyText);
-            if (noteText) detailParts.push(noteText);
-            receiptPreviewMeta.textContent = detailParts.join(' · ');
-
+            const titleLabel = companyText ? `${companyText} (${catName})` : catName;
+            receiptPreviewMeta.textContent = `${titleLabel} · RM ${formatAmount(item.amount)} · ${getTxDateStr(item)}${noteText ? ' · ' + noteText : ''}`;
             receiptPreviewModal.classList.remove('hidden');
             setTimeout(() => {
                 receiptPreviewModal.classList.remove('opacity-0');
                 receiptPreviewContent.classList.remove('scale-95');
             }, 10);
-        };
+        }
 
         function closeReceiptPreview() {
             receiptPreviewModal.classList.add('opacity-0');
@@ -3043,7 +3126,9 @@ Return ONLY a JSON object with these exact keys:
             if (e.target === receiptPreviewModal) closeReceiptPreview();
         });
 
-        // 預算設定彈窗控制
+        // ==========================================
+        // 13. 每月預算設定與清空確認 Modal 控制
+        // ==========================================
         function openBudgetModal() {
             setCentsInputFromNumber(budgetInput, monthlyBudget);
             budgetModal.classList.remove('hidden');
@@ -3063,152 +3148,59 @@ Return ONLY a JSON object with these exact keys:
             }, 200);
         }
 
-        setBudgetBtn.addEventListener('click', openBudgetModal);
-        budgetValueTrigger.addEventListener('click', openBudgetModal);
-        budgetCancelBtn.addEventListener('click', closeBudgetModal);
-        budgetModal.addEventListener('click', (e) => {
-            if (e.target === budgetModal) closeBudgetModal();
-        });
-
-        budgetSaveBtn.addEventListener('click', () => {
-            const newBudget = parseCentsInputToNumber(budgetInput.value);
-            if (isNaN(newBudget) || newBudget <= 0) {
+        function saveNewBudget() {
+            const val = parseCentsInputToNumber(budgetInput.value);
+            if (isNaN(val) || val <= 0) {
                 showToast(t('toastInvalidBudget'), '⚠️');
                 budgetInput.focus();
                 return;
             }
-            monthlyBudget = Math.round(newBudget * 100) / 100;
+            monthlyBudget = val;
             saveData();
-            updateChart();
+            updateUI();
             closeBudgetModal();
             showToast(t('toastBudgetSaved', formatAmount(monthlyBudget)), '🎯');
-        });
-
-        // 啟用免小數點自動 Cents 格式化輸入
-        attachAutoCentsFormatter(amountInput);
-        attachAutoCentsFormatter(editAmountInput);
-        attachAutoCentsFormatter(budgetInput);
-
-        // ==========================================
-        // 11. 匯出 Excel (A1: No, B1: 日期, C1: 公司名字, D1: 類別, E1: 金額, F1: 注)
-        // ==========================================
-        function exportTransactionsToExcel() {
-            const filteredTx = getFilteredTransactions();
-            if (!filteredTx || filteredTx.length === 0) {
-                showToast(t('toastNoDataToExport'), '⚠️');
-                return;
-            }
-
-            if (typeof XLSX === 'undefined') {
-                showToast('Excel export library not loaded', '⚠️');
-                return;
-            }
-
-            // 依日期由舊到新或新到舊排序後編號
-            const sortedTx = [...filteredTx].sort((a, b) => {
-                const dateCmp = getTxDateStr(a).localeCompare(getTxDateStr(b));
-                if (dateCmp !== 0) return dateCmp;
-                return (a.timestamp || 0) - (b.timestamp || 0);
-            });
-
-            // 严格依照需求设定：
-            // A1: No, B1: 日期, C1: 公司名字, D1: 類別, E1: 金額, F1: 注
-            const headerRow = [
-                t('excelColNo'),
-                t('excelColDate'),
-                t('excelColCompany'),
-                t('excelColCategory'),
-                t('excelColAmount'),
-                t('excelColNote')
-            ];
-
-            const rows = sortedTx.map((item, idx) => [
-                idx + 1,
-                getTxDateStr(item),
-                getTransactionCompany(item),
-                getCategoryName(item.categoryId),
-                Number(item.amount) || 0,
-                getTransactionNote(item)
-            ]);
-
-            const aoaData = [headerRow, ...rows];
-            const worksheet = XLSX.utils.aoa_to_sheet(aoaData);
-
-            // 設定欄位寬度，讓打開 Excel 時版面整齊清晰
-            worksheet['!cols'] = [
-                { wch: 6 },   // A: No
-                { wch: 14 },  // B: 日期
-                { wch: 24 },  // C: 公司名字
-                { wch: 16 },  // D: 類別
-                { wch: 14 },  // E: 金額
-                { wch: 32 }   // F: 注
-            ];
-
-            // 將金額欄 (E2:E...) 套用 #,##0.00 數字格式
-            for (let r = 1; r <= rows.length; r++) {
-                const cellRef = XLSX.utils.encode_cell({ r, c: 4 });
-                if (worksheet[cellRef]) {
-                    worksheet[cellRef].z = '#,##0.00';
-                }
-            }
-
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, t('excelSheetName'));
-
-            const activeAcc = getActiveAccount();
-            const accNameSafe = (activeAcc ? activeAcc.name : 'Ledger').replace(/[/\\?%*:|"<>]/g, '_');
-            const periodTag = filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All');
-            const fileName = `${accNameSafe}_${periodTag}_${getTodayLocalDateString()}.xlsx`;
-
-            XLSX.writeFile(workbook, fileName);
-            showToast(t('toastExcelExported', rows.length), '📥');
         }
 
-        exportExcelBtn.addEventListener('click', exportTransactionsToExcel);
+        setBudgetBtn.addEventListener('click', openBudgetModal);
+        budgetValueTrigger.addEventListener('click', openBudgetModal);
+        budgetCancelBtn.addEventListener('click', closeBudgetModal);
+        budgetSaveBtn.addEventListener('click', saveNewBudget);
+        budgetInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveNewBudget();
+            }
+        });
+        budgetModal.addEventListener('click', (e) => {
+            if (e.target === budgetModal) closeBudgetModal();
+        });
 
         // Google Drive 設定視窗事件
         driveSettingsBtn.addEventListener('click', openDriveModal);
         driveCloseTopBtn.addEventListener('click', closeDriveModal);
         driveCancelBtn.addEventListener('click', closeDriveModal);
-        driveModal.addEventListener('click', (e) => {
-            if (e.target === driveModal) closeDriveModal();
-        });
         driveConnectBtn.addEventListener('click', () => requestGoogleDriveAuth(false));
-        driveDisconnectBtn.addEventListener('click', () => {
-            driveAccessToken = null;
-            driveTokenExpiresAt = 0;
-            driveFolderId = null;
+        driveSyncAccountsCheckbox.addEventListener('change', () => {
+            driveSyncAccountsEnabled = driveSyncAccountsCheckbox.checked;
             saveDriveConfig();
-            updateDriveStatusUI();
-            showToast(t('toastDriveDisconnected'), '☁️');
-        });
-        driveSyncAccountsCheckbox.addEventListener('change', (e) => {
-            driveSyncAccountsEnabled = e.target.checked;
-            saveDriveConfig();
-            if (driveSyncAccountsEnabled) {
+            if (driveSyncAccountsEnabled && isGoogleDriveConnected()) {
                 syncAccountsToGoogleDrive(false);
             }
         });
         driveBackupNowBtn.addEventListener('click', () => syncAccountsToGoogleDrive(false));
         driveRestoreNowBtn.addEventListener('click', () => restoreAccountsFromGoogleDrive(false));
-
-        // 語言切換點擊事件
-        langBtns.forEach(btn => {
-            btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+        driveDisconnectBtn.addEventListener('click', () => {
+            driveAccessToken = null;
+            driveTokenExpiresAt = 0;
+            saveDriveConfig();
+            updateDriveStatusUI();
+            showToast(t('toastDriveDisconnected'), '🔌');
+        });
+        driveModal.addEventListener('click', (e) => {
+            if (e.target === driveModal) closeDriveModal();
         });
 
-        // 支出比例分析時間維度切換（按月 / 按年 / 全部）與前後翻頁
-        periodBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                filterMode = btn.dataset.period;
-                applyLanguageUI();
-            });
-        });
-
-        prevPeriodBtn.addEventListener('click', () => shiftPeriod(-1));
-        nextPeriodBtn.addEventListener('click', () => shiftPeriod(1));
-
-        // 清空所有紀錄彈窗控制
         function openConfirmModal() {
             confirmModal.classList.remove('hidden');
             setTimeout(() => {
@@ -3242,35 +3234,33 @@ Return ONLY a JSON object with these exact keys:
         modalConfirmBtn.addEventListener('click', () => {
             if (pendingConfirmAction === 'delete_account' && pendingDeleteAccountId) {
                 const targetAcc = accounts.find(a => a.id === pendingDeleteAccountId);
-                const deletedName = targetAcc ? targetAcc.name : '';
+                const deletedName = targetAcc ? getAccountDisplayName(targetAcc) : '';
                 accounts = accounts.filter(a => a.id !== pendingDeleteAccountId);
-                if (activeAccountId === pendingDeleteAccountId && accounts.length > 0) {
+                if (activeAccountId === pendingDeleteAccountId) {
                     activeAccountId = accounts[0].id;
+                    syncStateFromActiveAccount();
                 }
-                syncStateFromActiveAccount();
-                saveData();
-                const activeAcc = getActiveAccount();
-                document.getElementById('appTitle').textContent = t('userAppTitle', activeAcc ? activeAcc.name : t('defaultAccountName'));
-                renderAccountSwitcher();
-                updateChart();
-                renderTransactionList();
-                closeConfirmModal();
                 pendingDeleteAccountId = null;
-                pendingConfirmAction = 'clear_all';
+                saveData();
+                applyLanguageUI();
+                updateUI();
+                renderAccountsModalList();
+                closeConfirmModal();
                 showToast(t('toastAccountDeleted', deletedName), '🗑️');
                 return;
             }
 
             transactions = [];
             saveData();
-            updateChart();
-            renderTransactionList();
+            updateUI();
             closeConfirmModal();
-            showToast(t('toastCleared'), '✨');
+            showToast(t('toastCleared'), '🧹');
         });
 
-        // Toast 提示訊息控制
-        let toastTimer;
+        // ==========================================
+        // 14. Toast 通知提示與防 XSS 輔助函式
+        // ==========================================
+        let toastTimer = null;
         function showToast(message, icon = '✅') {
             const toast = document.getElementById('toast');
             document.getElementById('toastMessage').textContent = message;
@@ -3283,33 +3273,42 @@ Return ONLY a JSON object with these exact keys:
             toastTimer = setTimeout(() => {
                 toast.classList.remove('opacity-100', 'translate-y-0');
                 toast.classList.add('opacity-0', 'translate-y-2');
-            }, 2400);
+            }, 2600);
         }
 
-        // 防止 XSS 攻擊的字串跳脫輔助函式
-        function escapeHtml(str) {
-            const div = document.createElement('div');
-            div.textContent = str;
-            return div.innerHTML;
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag));
         }
 
         // ==========================================
-        // 12. 啟動應用程式
+        // 15. 啟動應用程式
         // ==========================================
-        selectedMonthKey = getCurrentMonthKey();
-        selectedYearKey = getCurrentYearKey();
-        dateInput.value = getTodayLocalDateString();
-        loadData();
-        applyLanguageUI();
+        window.addEventListener('DOMContentLoaded', () => {
+            dateInput.value = getTodayLocalDateString();
+            selectedMonthKey = getCurrentMonthKey();
+            selectedYearKey = getCurrentYearKey();
 
-        // 若已開啟「自動同步」且曾授權過 Google Drive，於背景靜默刷新連線（不會彈出視窗打擾使用者）
-        window.addEventListener('load', () => {
-            if (driveSyncAccountsEnabled && googleClientId) {
+            // 綁定免小數點自動 Cents 輸入格式化
+            attachAutoCentsFormatter(amountInput);
+            attachAutoCentsFormatter(editAmountInput);
+            attachAutoCentsFormatter(budgetInput);
+
+            loadData();
+            applyLanguageUI();
+
+            // 若之前已開啟自動雲端同步但 Token 過期，嘗試背景靜默恢復授權
+            if (driveSyncAccountsEnabled && googleClientId && !isGoogleDriveConnected()) {
                 setTimeout(() => {
-                    if (!driveAccessToken || Date.now() >= driveTokenExpiresAt) {
-                        requestGoogleDriveAuth(true, () => checkAndSyncCloudBackupOnConnect());
-                    }
-                }, 800);
+                    requestGoogleDriveAuth(true, async () => {
+                        await checkAndSyncCloudBackupOnConnect(false);
+                    });
+                }, 1200);
             }
         });
     </script>
