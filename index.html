@@ -74,6 +74,11 @@
                         <span id="recurringBtnText">固定支出</span>
                         <span id="recurringCountBadge" class="hidden bg-white text-indigo-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
                     </button>
+                    <!-- 每月支出趨勢圖按鈕 -->
+                    <button id="trendModalBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
+                        <span>📈</span>
+                        <span id="trendModalBtnText">支出趨勢</span>
+                    </button>
                     <!-- Google Drive 雲端儲存設定按鈕 -->
                     <button id="driveSettingsBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
                         <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
@@ -346,6 +351,30 @@
                 <button type="button" id="budgetCancelBtn" class="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-xl transition cursor-pointer">取消</button>
                 <button type="button" id="budgetSaveBtn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition cursor-pointer">儲存預算</button>
             </div>
+        </div>
+    </div>
+
+    <!-- 每月支出趨勢長條圖 / 折線圖 Modal -->
+    <div id="trendModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-200">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl transform scale-95 transition-transform duration-200" id="trendModalContent">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📈</span>
+                    <h3 id="trendChartTitle" class="text-base sm:text-lg font-bold text-gray-800">2026 年每月支出趨勢</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <!-- 長條圖 / 折線圖 切換器 -->
+                    <div class="flex items-center bg-gray-100 p-0.5 rounded-xl" role="group">
+                        <button type="button" data-trend-type="bar" class="trend-type-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-indigo-700 shadow-2xs">📊 長條圖</button>
+                        <button type="button" data-trend-type="line" class="trend-type-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer text-gray-500 hover:text-gray-800">📈 折線圖</button>
+                    </div>
+                    <button type="button" id="trendCloseTopBtn" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold flex items-center justify-center transition cursor-pointer">✕</button>
+                </div>
+            </div>
+            <div class="relative w-full h-60 sm:h-72 bg-gray-50/70 rounded-2xl p-3 border border-gray-100">
+                <canvas id="monthlyTrendChart"></canvas>
+            </div>
+            <p id="trendChartHint" class="text-xs text-gray-400 mt-2 text-right">點擊圖表上的月份可快速切換檢視該月明細</p>
         </div>
     </div>
 
@@ -704,6 +733,14 @@
                 periodAll: '全部',
                 periodAllLabel: '所有歷史紀錄',
                 periodTotalLabel: '本期總支出',
+                trendModalBtn: '支出趨勢',
+                trendChartYearTitle: '{0} 年每月支出趨勢',
+                trendChartAllTitle: '歷月支出趨勢總覽',
+                trendTypeBar: '📊 長條圖',
+                trendTypeLine: '📈 折線圖',
+                trendChartHint: '點擊圖表上的月份可快速切換檢視該月明細',
+                trendDatasetExpense: '每月支出',
+                trendDatasetBudget: '每月預算上限',
                 emptyChartText: '此期間還沒有任何消費紀錄，快在上方記一筆吧！',
                 historyTitle: '消費明細',
                 exportExcelBtn: '匯出 Excel',
@@ -868,6 +905,14 @@
                 periodAll: 'All Time',
                 periodAllLabel: 'All Recorded History',
                 periodTotalLabel: 'Period Total',
+                trendModalBtn: 'Trend',
+                trendChartYearTitle: '{0} Monthly Spending Trend',
+                trendChartAllTitle: 'All-Time Monthly Spending Trend',
+                trendTypeBar: '📊 Bar',
+                trendTypeLine: '📈 Line',
+                trendChartHint: 'Click any month on the chart to jump to that month',
+                trendDatasetExpense: 'Monthly Spend',
+                trendDatasetBudget: 'Monthly Budget',
                 emptyChartText: 'No expenses recorded for this period yet!',
                 historyTitle: 'Transaction History',
                 exportExcelBtn: 'Export Excel',
@@ -1032,6 +1077,14 @@
                 periodAll: 'Semua',
                 periodAllLabel: 'Semua Rekod Sejarah',
                 periodTotalLabel: 'Jumlah Tempoh Ini',
+                trendModalBtn: 'Trend',
+                trendChartYearTitle: 'Trend Perbelanjaan Bulanan {0}',
+                trendChartAllTitle: 'Trend Perbelanjaan Bulanan Keseluruhan',
+                trendTypeBar: '📊 Bar',
+                trendTypeLine: '📈 Garis',
+                trendChartHint: 'Klik mana-mana bulan pada carta untuk lihat butiran',
+                trendDatasetExpense: 'Perbelanjaan Bulanan',
+                trendDatasetBudget: 'Had Bajet Bulanan',
                 emptyChartText: 'Tiada rekod perbelanjaan untuk tempoh ini!',
                 historyTitle: 'Sejarah Transaksi',
                 exportExcelBtn: 'Eksport Excel',
@@ -1182,6 +1235,8 @@
         let searchQuery = '';
         let searchCategoryId = 'all';
         let pieChartInstance = null;
+        let trendChartInstance = null;
+        let trendChartType = 'bar'; // 'bar' | 'line'
 
         // Google Drive 雲端設定狀態
         const CLIENT_ID = '443081336342-u68eg4pneeumv0g66clegtkhfdbqiop8.apps.googleusercontent.com';
@@ -1262,6 +1317,11 @@
         const nextPeriodBtn = document.getElementById('nextPeriodBtn');
         const currentPeriodDisplay = document.getElementById('currentPeriodDisplay');
         const periodTotalAmount = document.getElementById('periodTotalAmount');
+        const trendModalBtn = document.getElementById('trendModalBtn');
+        const trendModal = document.getElementById('trendModal');
+        const trendModalContent = document.getElementById('trendModalContent');
+        const trendCloseTopBtn = document.getElementById('trendCloseTopBtn');
+        const trendTypeBtns = document.querySelectorAll('.trend-type-btn');
 
         // 對話框元素
         const clearAllBtn = document.getElementById('clearAllBtn');
@@ -2655,6 +2715,14 @@
                 if (p === 'all') btn.textContent = t('periodAll');
             });
             document.getElementById('periodTotalLabel').textContent = t('periodTotalLabel');
+            const trendModalBtnTextEl = document.getElementById('trendModalBtnText');
+            if (trendModalBtnTextEl) trendModalBtnTextEl.textContent = t('trendModalBtn');
+            trendTypeBtns.forEach(btn => {
+                const tt = btn.dataset.trendType;
+                btn.textContent = tt === 'line' ? t('trendTypeLine') : t('trendTypeBar');
+            });
+            const trendHintEl = document.getElementById('trendChartHint');
+            if (trendHintEl) trendHintEl.textContent = t('trendChartHint');
             document.getElementById('emptyChartText').textContent = t('emptyChartText');
 
             document.getElementById('historyTitle').innerHTML = `<span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>${t('historyTitle')}`;
@@ -3511,6 +3579,11 @@
             const isSearching = Boolean(searchQuery.trim() || searchCategoryId !== 'all');
             recordCountBadge.textContent = t('recordCount', searchedTx.length);
 
+            // 若趨勢視窗目前開啟中，即時同步更新圖表資料
+            if (trendModal && !trendModal.classList.contains('hidden')) {
+                renderMonthlyTrendChart();
+            }
+
             if (filteredTx.length === 0) {
                 chartContainerWrapper.classList.add('hidden');
                 emptyChartState.classList.remove('hidden');
@@ -3707,6 +3780,223 @@
                 categoryBreakdown.appendChild(row);
             });
         }
+
+        function renderMonthlyTrendChart() {
+            const trendCanvas = document.getElementById('monthlyTrendChart');
+            const trendTitleEl = document.getElementById('trendChartTitle');
+            if (!trendCanvas) return;
+
+            // 更新長條圖 / 折線圖切換按鈕樣式
+            trendTypeBtns.forEach(btn => {
+                const isActive = btn.dataset.trendType === trendChartType;
+                btn.className = `trend-type-btn px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    isActive
+                        ? 'bg-white text-indigo-700 shadow-2xs'
+                        : 'text-gray-500 hover:text-gray-800'
+                }`;
+            });
+
+            // 決定趨勢圖顯示的年份與月份序列
+            let targetYear = getCurrentYearKey();
+            if (filterMode === 'day' && selectedDayKey) {
+                targetYear = selectedDayKey.slice(0, 4);
+            } else if (filterMode === 'month' && selectedMonthKey) {
+                targetYear = selectedMonthKey.slice(0, 4);
+            } else if (filterMode === 'year' && selectedYearKey) {
+                targetYear = selectedYearKey;
+            }
+
+            let monthKeys = [];
+            let labels = [];
+
+            if (filterMode === 'all') {
+                const allMonthsSet = new Set([getCurrentMonthKey()]);
+                transactions.forEach(tx => {
+                    const mk = getTxDateStr(tx).slice(0, 7);
+                    if (mk && mk.length === 7) allMonthsSet.add(mk);
+                });
+                monthKeys = Array.from(allMonthsSet).sort((a, b) => a.localeCompare(b));
+                labels = monthKeys;
+                if (trendTitleEl) trendTitleEl.textContent = t('trendChartAllTitle');
+            } else {
+                for (let m = 1; m <= 12; m++) {
+                    const mStr = String(m).padStart(2, '0');
+                    monthKeys.push(`${targetYear}-${mStr}`);
+                    labels.push(currentLang === 'zh' ? `${m}月` : `${targetYear}-${mStr}`);
+                }
+                if (trendTitleEl) trendTitleEl.textContent = t('trendChartYearTitle', targetYear);
+            }
+
+            const monthSumsMap = {};
+            transactions.forEach(tx => {
+                const mk = getTxDateStr(tx).slice(0, 7);
+                monthSumsMap[mk] = (monthSumsMap[mk] || 0) + (Number(tx.amount) || 0);
+            });
+
+            const values = monthKeys.map(mk => Number((monthSumsMap[mk] || 0).toFixed(2)));
+            const budgetLineValues = monthKeys.map(() => Number(monthlyBudget || 0));
+
+            const activeMonthHighlight = (filterMode === 'day' && selectedDayKey)
+                ? selectedDayKey.slice(0, 7)
+                : ((filterMode === 'month' && selectedMonthKey) ? selectedMonthKey : getCurrentMonthKey());
+
+            const barColors = monthKeys.map((mk, idx) => {
+                const val = values[idx];
+                if (monthlyBudget > 0 && val > monthlyBudget) {
+                    return mk === activeMonthHighlight ? '#dc2626' : 'rgba(239, 68, 68, 0.72)';
+                }
+                if (mk === activeMonthHighlight) {
+                    return '#4f46e5';
+                }
+                return 'rgba(99, 102, 241, 0.35)';
+            });
+
+            if (trendChartInstance) {
+                trendChartInstance.destroy();
+            }
+
+            const ctx = trendCanvas.getContext('2d');
+            const isLine = trendChartType === 'line';
+
+            const datasets = [
+                {
+                    type: isLine ? 'line' : 'bar',
+                    label: t('trendDatasetExpense'),
+                    data: values,
+                    backgroundColor: isLine ? 'rgba(79, 70, 229, 0.14)' : barColors,
+                    borderColor: '#4f46e5',
+                    borderWidth: isLine ? 3 : 0,
+                    borderRadius: isLine ? 0 : 8,
+                    fill: isLine,
+                    tension: 0.35,
+                    pointRadius: isLine ? 4 : 0,
+                    pointHoverRadius: isLine ? 6 : 0,
+                    pointBackgroundColor: monthKeys.map((mk, idx) =>
+                        (monthlyBudget > 0 && values[idx] > monthlyBudget) ? '#ef4444' : '#4f46e5'
+                    ),
+                    order: 2
+                }
+            ];
+
+            if (monthlyBudget > 0) {
+                datasets.push({
+                    type: 'line',
+                    label: t('trendDatasetBudget'),
+                    data: budgetLineValues,
+                    borderColor: '#f59e0b',
+                    borderWidth: 1.5,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    fill: false,
+                    order: 1
+                });
+            }
+
+            trendChartInstance = new Chart(ctx, {
+                data: {
+                    labels,
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    onClick: (event, elements) => {
+                        if (elements && elements.length > 0) {
+                            const dataIdx = elements[0].index;
+                            const clickedMonthKey = monthKeys[dataIdx];
+                            if (clickedMonthKey) {
+                                filterMode = 'month';
+                                selectedMonthKey = clickedMonthKey;
+                                closeTrendModal();
+                                updateUI();
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                boxWidth: 12,
+                                font: { size: 11, family: "'Inter', 'Noto Sans TC', sans-serif" }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(17, 24, 39, 0.92)',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                title: function(items) {
+                                    const idx = items[0].dataIndex;
+                                    return monthKeys[idx] || items[0].label;
+                                },
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: RM ${formatAmount(context.parsed.y)}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                font: { size: 11, family: "'Inter', 'Noto Sans TC', sans-serif" }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(229, 231, 235, 0.6)' },
+                            ticks: {
+                                font: { size: 11, family: "'Inter', 'Noto Sans TC', sans-serif" },
+                                callback: function(value) {
+                                    return 'RM ' + value;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function openTrendModal() {
+            if (!trendModal) return;
+            trendModal.classList.remove('hidden');
+            setTimeout(() => {
+                trendModal.classList.remove('opacity-0');
+                trendModalContent.classList.remove('scale-95');
+                renderMonthlyTrendChart();
+            }, 10);
+        }
+
+        function closeTrendModal() {
+            if (!trendModal) return;
+            trendModal.classList.add('opacity-0');
+            trendModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                trendModal.classList.add('hidden');
+            }, 200);
+        }
+
+        if (trendModalBtn) trendModalBtn.addEventListener('click', openTrendModal);
+        if (trendCloseTopBtn) trendCloseTopBtn.addEventListener('click', closeTrendModal);
+        if (trendModal) {
+            trendModal.addEventListener('click', (e) => {
+                if (e.target === trendModal) closeTrendModal();
+            });
+        }
+
+        trendTypeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                trendChartType = btn.dataset.trendType || 'bar';
+                renderMonthlyTrendChart();
+            });
+        });
 
         function renderTransactionList(filteredTx) {
             transactionList.innerHTML = '';
