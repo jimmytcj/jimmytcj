@@ -84,6 +84,11 @@
                         <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
                         <span>Drive / AI</span>
                     </button>
+                    <!-- 隨月份自動變色開關按鈕 -->
+                    <button id="monthThemeBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
+                        <span id="monthThemeIcon">🎨</span>
+                        <span id="monthThemeBtnText">月色主題</span>
+                    </button>
                     <button id="setBudgetBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
                         <span>🎯</span>
                         <span id="setBudgetBtnText">設定預算</span>
@@ -889,6 +894,23 @@
                 toastDriveAccountSyncSuccess: '所有帳號與記帳紀錄已備份至 Google Drive',
                 toastDriveAccountRestoreSuccess: '已成功從 Google Drive 還原所有帳號與紀錄',
                 toastDriveNoBackupFound: 'Google Drive 資料夾中找不到先前的帳號備份檔',
+                monthThemeBtn: '月色主題',
+                toastMonthThemeOn: '已開啟隨月份自動變色（{0}）',
+                toastMonthThemeOff: '已切換為經典紫藍主題',
+                monthThemes: {
+                    '01': '新春緋紅',
+                    '02': '暖陽珊瑚',
+                    '03': '春櫻粉霞',
+                    '04': '嫩葉翠綠',
+                    '05': '薄荷青瓷',
+                    '06': '晴空蔚藍',
+                    '07': '盛夏深海',
+                    '08': '熱帶青藍',
+                    '09': '金秋琥珀',
+                    '10': '楓葉暖橘',
+                    '11': '暮光紫羅蘭',
+                    '12': '星夜靛紫'
+                },
                 categories: {
                     food: '餐飲美食',
                     transport: '交通出行',
@@ -1070,6 +1092,23 @@
                 toastDriveAccountSyncSuccess: 'All accounts & records backed up to Google Drive',
                 toastDriveAccountRestoreSuccess: 'All accounts & records restored from Google Drive',
                 toastDriveNoBackupFound: 'No previous account backup found in Google Drive folder',
+                monthThemeBtn: 'Month Theme',
+                toastMonthThemeOn: 'Monthly auto-theme enabled ({0})',
+                toastMonthThemeOff: 'Switched to classic indigo theme',
+                monthThemes: {
+                    '01': 'New Year Crimson',
+                    '02': 'Coral Rose',
+                    '03': 'Cherry Blossom',
+                    '04': 'Spring Meadow',
+                    '05': 'Mint Teal',
+                    '06': 'Sky Azure',
+                    '07': 'Summer Ocean',
+                    '08': 'Tropical Cyan',
+                    '09': 'Autumn Amber',
+                    '10': 'Maple Sunset',
+                    '11': 'Twilight Violet',
+                    '12': 'Starry Indigo'
+                },
                 categories: {
                     food: 'Food & Dining',
                     transport: 'Transport',
@@ -1251,6 +1290,23 @@
                 toastDriveAccountSyncSuccess: 'Semua akaun & rekod telah disandarkan ke Google Drive',
                 toastDriveAccountRestoreSuccess: 'Semua akaun & rekod dipulihkan dari Google Drive',
                 toastDriveNoBackupFound: 'Tiada fail sandaran akaun ditemui dalam folder Google Drive',
+                monthThemeBtn: 'Tema Bulan',
+                toastMonthThemeOn: 'Tema warna bulanan diaktifkan ({0})',
+                toastMonthThemeOff: 'Ditukar ke tema klasik indigo',
+                monthThemes: {
+                    '01': 'Merah Tahun Baharu',
+                    '02': 'Koral Hangat',
+                    '03': 'Sakura Merah Jambu',
+                    '04': 'Hijau Musim Bunga',
+                    '05': 'Pudina Teal',
+                    '06': 'Biru Langit',
+                    '07': 'Lautan Musim Panas',
+                    '08': 'Sian Tropika',
+                    '09': 'Ambar Musim Luruh',
+                    '10': 'Senja Oren',
+                    '11': 'Ungu Senja',
+                    '12': 'Indigo Malam'
+                },
                 categories: {
                     food: 'Makanan & Minuman',
                     transport: 'Pengangkutan',
@@ -1290,25 +1346,42 @@
             { color: '#84cc16', bgLight: 'bg-lime-50', textCol: 'text-lime-600', borderCol: 'border-lime-500' }
         ];
 
+        // 1～12 月份專屬背景與頂部漸層主題色
+        const MONTHLY_COLOR_THEMES = {
+            '01': { header: 'from-rose-600 via-red-600 to-amber-700', pageBg: '#fff1f2' },       // 1月：新春緋紅
+            '02': { header: 'from-pink-600 via-rose-600 to-orange-600', pageBg: '#fdf2f8' },      // 2月：暖陽珊瑚
+            '03': { header: 'from-fuchsia-600 via-pink-600 to-rose-500', pageBg: '#fdf4ff' },     // 3月：春櫻粉霞
+            '04': { header: 'from-emerald-600 via-green-600 to-teal-700', pageBg: '#ecfdf5' },    // 4月：嫩葉翠綠
+            '05': { header: 'from-teal-600 via-emerald-600 to-cyan-700', pageBg: '#f0fdfa' },     // 5月：薄荷青瓷
+            '06': { header: 'from-sky-600 via-blue-600 to-indigo-700', pageBg: '#f0f9ff' },       // 6月：晴空蔚藍
+            '07': { header: 'from-blue-600 via-indigo-600 to-cyan-700', pageBg: '#eff6ff' },      // 7月：盛夏深海
+            '08': { header: 'from-cyan-600 via-teal-600 to-blue-700', pageBg: '#ecfeff' },        // 8月：熱帶青藍
+            '09': { header: 'from-amber-600 via-orange-600 to-yellow-700', pageBg: '#fffbeb' },   // 9月：金秋琥珀
+            '10': { header: 'from-orange-600 via-amber-600 to-red-700', pageBg: '#fff7ed' },      // 10月：楓葉暖橘
+            '11': { header: 'from-violet-600 via-purple-600 to-fuchsia-700', pageBg: '#f5f3ff' }, // 11月：暮光紫羅蘭
+            '12': { header: 'from-indigo-600 via-indigo-700 to-purple-700', pageBg: '#eef2ff' }   // 12月：星夜靛紫
+        };
+
         // 應用程式狀態
         let currentLang = 'zh';
-        let accounts = []; // 多帳號列表: [{ id, name, avatar, monthlyBudget, transactions, recurringExpenses }]
-        let activeAccountId = 'acc_default';
-        let customCategories = []; // 自訂類別列表: [{ id, name, emoji, color, bgLight, textCol, borderCol }]
+        let monthThemeEnabled = true;
+        let accounts = [];
+        let activeAccountId = null;
         let transactions = [];
         let recurringExpenses = [];
+        let customCategories = [];
         let monthlyBudget = 3000;
         let selectedCategoryId = 'food';
         let editingCategoryId = 'food';
         let editingReceiptDataUrl = null;
         let editingReceiptType = null;
         let editingDriveFileUrl = null;
-        let pendingConfirmAction = 'clear_all'; // 'clear_all' | 'delete_account'
-        let pendingDeleteAccountId = null;
         let filterMode = 'month'; // 'day' | 'month' | 'year' | 'all'
-        let selectedDayKey = '';   // YYYY-MM-DD
-        let selectedMonthKey = ''; // YYYY-MM
-        let selectedYearKey = '';  // YYYY
+        let selectedDayKey = '';
+        let selectedMonthKey = '';
+        let selectedYearKey = '';
+        let pendingConfirmAction = 'clear_all';
+        let pendingDeleteAccountId = null;
         let searchQuery = '';
         let searchCategoryId = 'all';
         let pieChartInstance = null;
@@ -1339,9 +1412,12 @@
         const STORAGE_KEY_TRANSACTIONS = 'smart_expense_tracker_transactions_v1';
         const STORAGE_KEY_BUDGET = 'smart_expense_tracker_monthly_budget_v1';
         const STORAGE_KEY_LANG = 'smart_expense_tracker_lang_v1';
+        const STORAGE_KEY_MONTH_THEME = 'smart_expense_tracker_month_theme_v1';
         const STORAGE_KEY_DRIVE_CFG = 'smart_expense_tracker_drive_cfg_v1';
         const STORAGE_KEY_GEMINI_KEY = 'smart_expense_tracker_gemini_key_v1';
         const headerBanner = document.getElementById('headerBanner');
+        const monthThemeBtn = document.getElementById('monthThemeBtn');
+        const monthThemeBtnText = document.getElementById('monthThemeBtnText');
         const langBtns = document.querySelectorAll('.lang-btn');
         const periodBtns = document.querySelectorAll('.period-btn');
         const accountSwitcherBar = document.getElementById('accountSwitcherBar');
@@ -1622,6 +1698,11 @@
                 const savedLang = localStorage.getItem(STORAGE_KEY_LANG);
                 if (savedLang && I18N[savedLang]) {
                     currentLang = savedLang;
+                }
+
+                const savedMonthTheme = localStorage.getItem(STORAGE_KEY_MONTH_THEME);
+                if (savedMonthTheme !== null) {
+                    monthThemeEnabled = savedMonthTheme === 'true';
                 }
 
                 const savedCustomCats = localStorage.getItem(STORAGE_KEY_CUSTOM_CATS);
@@ -2812,6 +2893,7 @@
             document.getElementById('addAccountSubmitBtn').textContent = t('addAccountSubmitBtn');
 
             document.getElementById('setBudgetBtnText').textContent = t('setBudgetBtn');
+            if (monthThemeBtnText) monthThemeBtnText.textContent = t('monthThemeBtn');
             document.getElementById('clearAllBtnText').textContent = t('clearAllBtn');
             document.getElementById('totalExpenseLabel').textContent = t('totalExpenseLabel');
             document.getElementById('toggleMonthlyHistoryText').textContent = t('toggleMonthlyHistory');
@@ -3690,15 +3772,33 @@
             const cappedWidth = Math.min(usagePercent, 100);
             budgetProgressBar.style.width = `${cappedWidth}%`;
 
+            const monthNumStr = (targetBudgetMonth && targetBudgetMonth.length >= 7)
+                ? targetBudgetMonth.slice(5, 7)
+                : getCurrentMonthKey().slice(5, 7);
+            const activeMonthTheme = MONTHLY_COLOR_THEMES[monthNumStr] || MONTHLY_COLOR_THEMES['12'];
+
+            if (monthThemeBtn) {
+                monthThemeBtn.className = `text-xs sm:text-sm ${
+                    monthThemeEnabled
+                        ? 'bg-white/25 ring-1 ring-white/50'
+                        : 'bg-white/15 opacity-75'
+                } hover:bg-white/30 active:bg-white/35 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer`;
+            }
+
             if (currentMonthTotal > monthlyBudget) {
                 headerBanner.className = 'bg-gradient-to-br from-red-600 via-red-700 to-rose-800 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
+                document.body.style.backgroundColor = monthThemeEnabled ? '#fef2f2' : '#f3f4f6';
                 budgetProgressBar.className = 'bg-white h-full rounded-full transition-all duration-500';
                 overBudgetBadge.classList.remove('hidden');
                 const overAmount = formatAmount(currentMonthTotal - monthlyBudget);
                 budgetRemainingText.textContent = t('budgetOver', overAmount);
                 budgetRemainingText.className = 'font-extrabold text-yellow-200';
             } else {
-                headerBanner.className = 'bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-700 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500';
+                const headerGradient = monthThemeEnabled
+                    ? activeMonthTheme.header
+                    : 'from-indigo-600 via-indigo-700 to-purple-700';
+                headerBanner.className = `bg-gradient-to-br ${headerGradient} text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500`;
+                document.body.style.backgroundColor = monthThemeEnabled ? activeMonthTheme.pageBg : '#f3f4f6';
                 overBudgetBadge.classList.add('hidden');
                 const remainingAmount = formatAmount(monthlyBudget - currentMonthTotal);
                 budgetRemainingText.textContent = t('budgetRemaining', remainingAmount);
@@ -4582,6 +4682,23 @@
         }
 
         setBudgetBtn.addEventListener('click', openBudgetModal);
+        if (monthThemeBtn) {
+            monthThemeBtn.addEventListener('click', () => {
+                monthThemeEnabled = !monthThemeEnabled;
+                localStorage.setItem(STORAGE_KEY_MONTH_THEME, String(monthThemeEnabled));
+                updateUI();
+                if (monthThemeEnabled) {
+                    const activeMonth = (filterMode === 'day' && selectedDayKey)
+                        ? selectedDayKey.slice(5, 7)
+                        : ((filterMode === 'month' && selectedMonthKey) ? selectedMonthKey.slice(5, 7) : getCurrentMonthKey().slice(5, 7));
+                    const dict = I18N[currentLang] || I18N.zh;
+                    const themeName = (dict.monthThemes && dict.monthThemes[activeMonth]) || activeMonth;
+                    showToast(t('toastMonthThemeOn', themeName), '🎨');
+                } else {
+                    showToast(t('toastMonthThemeOff'), '🎨');
+                }
+            });
+        }
         budgetValueTrigger.addEventListener('click', openBudgetModal);
         budgetCancelBtn.addEventListener('click', closeBudgetModal);
         budgetSaveBtn.addEventListener('click', saveNewBudget);
