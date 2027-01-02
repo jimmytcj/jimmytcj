@@ -4775,22 +4775,22 @@
                     groupsMap.set(catId, {
                         catId,
                         catName: getCategoryName(catId),
-                        items: [],
-                        subtotal: 0
+                        subtotal: 0,
+                        items: []
                     });
                 }
                 const g = groupsMap.get(catId);
+                g.subtotal += (Number(item.amount) || 0);
                 g.items.push(item);
-                g.subtotal += Number(item.amount) || 0;
             });
 
-            // 建立離屏列印容器
+            // 建立離屏列印容器（寬度精準對齊 A4 扣邊距後的 730px，避免右側數字被裁切）
             const reportContainer = document.createElement('div');
-            reportContainer.style.width = '794px'; // A4 寬度 (96 DPI)
+            reportContainer.style.width = '730px';
             reportContainer.style.backgroundColor = '#ffffff';
             reportContainer.style.color = '#0f2922';
             reportContainer.style.fontFamily = "'Inter', 'Noto Sans TC', sans-serif";
-            reportContainer.style.padding = '36px 40px';
+            reportContainer.style.padding = '24px 28px';
             reportContainer.style.boxSizing = 'border-box';
 
             // 產生分類明細表格 HTML
@@ -4805,48 +4805,48 @@
                     const amtStr = `RM${formatAmount(item.amount)}`;
 
                     const receiptBadgeHtml = recNo
-                        ? `<span style="display:inline-flex;align-items:center;gap:2px;color:#374151;font-weight:700;font-size:10px;margin-right:6px;">
+                        ? `<span style="display:inline-flex;align-items:center;gap:2px;color:#374151;font-weight:700;font-size:10px;margin-right:6px;flex-shrink:0;">
                                <span style="display:inline-block;border:1px solid #6b7280;border-radius:2px;padding:0 3px;line-height:13px;font-size:9px;">📄</span>
                                <sup style="font-size:8px;font-weight:800;color:#111827;">${recNo}</sup>
                            </span>`
-                        : `<span style="display:inline-block;width:24px;"></span>`;
+                        : `<span style="display:inline-block;width:22px;flex-shrink:0;"></span>`;
 
                     rowsHtml += `
                         <tr style="border-bottom: 1px solid #e5e7eb;">
-                            <td style="padding: 9px 6px; width: 22px; color: #9ca3af; font-size: 11px;">🧾</td>
-                            <td style="padding: 9px 6px; width: 110px; font-size: 11.5px; color: #1f2937; white-space: nowrap;">${prettyDate}</td>
-                            <td style="padding: 9px 8px; width: 210px; font-size: 11.5px; color: #111827; font-weight: 500;">${merchant}</td>
-                            <td style="padding: 9px 8px; font-size: 11.5px; color: #374151;">
+                            <td style="padding: 8px 4px; width: 22px; color: #9ca3af; font-size: 11px;">🧾</td>
+                            <td style="padding: 8px 6px; width: 102px; font-size: 11px; color: #1f2937; white-space: nowrap;">${prettyDate}</td>
+                            <td style="padding: 8px 6px; width: 175px; font-size: 11px; color: #111827; font-weight: 500; word-break: break-word;">${merchant}</td>
+                            <td style="padding: 8px 6px; font-size: 11px; color: #374151; word-break: break-word;">
                                 <div style="display:flex;align-items:center;">
                                     ${receiptBadgeHtml}
                                     <span>${desc}</span>
                                 </div>
                             </td>
-                            <td style="padding: 9px 4px; width: 95px; text-align: right; font-size: 11.5px; color: #111827; font-weight: 500; white-space: nowrap;">${amtStr}</td>
+                            <td style="padding: 8px 4px; width: 105px; text-align: right; font-size: 11px; color: #111827; font-weight: 600; white-space: nowrap;">${amtStr}</td>
                         </tr>
                     `;
                 });
 
                 categorySectionsHtml += `
-                    <div style="margin-top: 22px; page-break-inside: avoid;">
-                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 8px;">
+                    <div style="margin-top: 20px; page-break-inside: avoid; break-inside: avoid;">
+                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 6px;">
                             ${escapeHTML(group.catName)} - RM${formatAmount(group.subtotal)}
                         </div>
                         <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
                             <thead>
                                 <tr style="border-bottom: 1.5px solid #d1d5db; text-align: left; font-size: 9.5px; font-weight: 700; color: #374151; letter-spacing: 0.04em;">
-                                    <th style="padding: 5px 6px; width: 22px;"></th>
-                                    <th style="padding: 5px 6px; width: 110px;">${escapeHTML(t('pdfColDate'))}</th>
-                                    <th style="padding: 5px 8px; width: 210px;">${escapeHTML(t('pdfColMerchant'))}</th>
-                                    <th style="padding: 5px 8px;">${escapeHTML(t('pdfColDesc'))}</th>
-                                    <th style="padding: 5px 4px; width: 95px; text-align: right;">${escapeHTML(t('pdfColTotal'))}</th>
+                                    <th style="padding: 5px 4px; width: 22px;"></th>
+                                    <th style="padding: 5px 6px; width: 102px;">${escapeHTML(t('pdfColDate'))}</th>
+                                    <th style="padding: 5px 6px; width: 175px;">${escapeHTML(t('pdfColMerchant'))}</th>
+                                    <th style="padding: 5px 6px;">${escapeHTML(t('pdfColDesc'))}</th>
+                                    <th style="padding: 5px 4px; width: 105px; text-align: right;">${escapeHTML(t('pdfColTotal'))}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 ${rowsHtml}
                             </tbody>
                         </table>
-                        <div style="text-align: right; font-size: 12px; font-weight: 800; color: #062c22; padding-top: 8px; padding-right: 4px;">
+                        <div style="text-align: right; font-size: 12px; font-weight: 800; color: #062c22; padding-top: 7px; padding-right: 4px;">
                             RM${formatAmount(group.subtotal)}
                         </div>
                     </div>
@@ -4867,38 +4867,38 @@
                     const comment = escapeHTML(getTransactionNote(item) || '');
 
                     const mediaPreviewHtml = hasImg
-                        ? `<img src="${item.receiptImage}" style="width: 100%; height: 185px; object-fit: cover; display: block; background: #111827;" />`
-                        : `<div style="width: 100%; height: 185px; background: #f3f4f6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; text-align: center; color: #4b5563;">
-                               <div style="font-size: 30px; margin-bottom: 6px;">${isPdfAttachment ? '📄' : '☁️'}</div>
+                        ? `<img src="${item.receiptImage}" style="width: 100%; height: 175px; object-fit: cover; display: block; background: #111827;" />`
+                        : `<div style="width: 100%; height: 175px; background: #f3f4f6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; text-align: center; color: #4b5563;">
+                               <div style="font-size: 28px; margin-bottom: 6px;">${isPdfAttachment ? '📄' : '☁️'}</div>
                                <div style="font-size: 10px; font-weight: 700; color: #1f2937;">${escapeHTML(t('pdfFileAttachmentNote'))}</div>
                            </div>`;
 
                     cardsHtml += `
-                        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; position: relative; page-break-inside: avoid; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; position: relative; page-break-inside: avoid; break-inside: avoid;">
                             <div style="position: absolute; top: 6px; left: 6px; background: rgba(17, 24, 39, 0.85); color: #ffffff; font-size: 9.5px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px; display: flex; align-items: center; justify-content: center; z-index: 2;">
                                 ${receiptNo}
                             </div>
                             ${mediaPreviewHtml}
-                            <div style="padding: 8px 9px; font-size: 9.5px; line-height: 1.45; color: #374151; border-top: 1px solid #f3f4f6;">
+                            <div style="padding: 8px 8px; font-size: 9px; line-height: 1.45; color: #374151; border-top: 1px solid #f3f4f6;">
                                 <div style="display: flex; gap: 4px;">
-                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardDate'))}</span>
+                                    <span style="color: #6b7280; width: 48px; flex-shrink: 0;">${escapeHTML(t('pdfCardDate'))}</span>
                                     <span style="color: #111827; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${prettyDate}</span>
                                 </div>
                                 <div style="display: flex; gap: 4px;">
-                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardMerchant'))}</span>
+                                    <span style="color: #6b7280; width: 48px; flex-shrink: 0;">${escapeHTML(t('pdfCardMerchant'))}</span>
                                     <span style="color: #111827; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${merchant}</span>
                                 </div>
                                 <div style="display: flex; gap: 4px;">
-                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardTotal'))}</span>
+                                    <span style="color: #6b7280; width: 48px; flex-shrink: 0;">${escapeHTML(t('pdfCardTotal'))}</span>
                                     <span style="color: #111827; font-weight: 700;">${totalStr}</span>
                                 </div>
                                 <div style="display: flex; gap: 4px;">
-                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardCategory'))}</span>
+                                    <span style="color: #6b7280; width: 48px; flex-shrink: 0;">${escapeHTML(t('pdfCardCategory'))}</span>
                                     <span style="color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${catName}</span>
                                 </div>
                                 ${comment ? `
                                 <div style="display: flex; gap: 4px;">
-                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardComment'))}</span>
+                                    <span style="color: #6b7280; width: 48px; flex-shrink: 0;">${escapeHTML(t('pdfCardComment'))}</span>
                                     <span style="color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${comment}</span>
                                 </div>` : ''}
                             </div>
@@ -4907,11 +4907,12 @@
                 });
 
                 thumbnailsSectionHtml = `
-                    <div style="page-break-before: always; padding-top: 8px;">
-                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
+                    <div class="html2pdf__page-break" style="page-break-before: always; break-before: page;"></div>
+                    <div style="padding-top: 6px;">
+                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
                             ${escapeHTML(t('pdfThumbnailsTitle'))}
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
                             ${cardsHtml}
                         </div>
                     </div>
@@ -4923,18 +4924,18 @@
 
             reportContainer.innerHTML = `
                 <!-- 頂部標題與右上角總金額 -->
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px;">
-                    <div style="font-size: 18px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
+                    <div style="font-size: 17px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
                         ${escapeHTML(reportTitle)}
                     </div>
-                    <div style="font-size: 18px; font-weight: 800; color: #062c22; white-space: nowrap;">
+                    <div style="font-size: 17px; font-weight: 800; color: #062c22; white-space: nowrap; padding-right: 4px;">
                         RM${grandIntPart}.<sup style="font-size: 11px; font-weight: 800;">${grandDecPart}</sup>
                     </div>
                 </div>
 
                 <!-- 提交人與日期範圍資訊列 -->
-                <div style="margin-bottom: 22px; font-size: 11.5px; color: #111827;">
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                <div style="margin-bottom: 18px; font-size: 11.5px; color: #111827;">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
                         <div style="width: 28px; height: 28px; border-radius: 9999px; background: #e0e7ff; display: flex; align-items: center; justify-content: center; font-size: 15px;">
                             ${accAvatar}
                         </div>
@@ -4958,7 +4959,7 @@
                 ${categorySectionsHtml}
 
                 <!-- 底部產生時間戳記 -->
-                <div style="margin-top: 28px; padding-left: 28px; font-size: 9.5px; color: #6b7280; line-height: 1.6;">
+                <div style="margin-top: 24px; padding-left: 24px; font-size: 9.5px; color: #6b7280; line-height: 1.6;">
                     <div>${escapeHTML(generatedStamp)}</div>
                     <div>Generated by Smart Expense Tracker</div>
                 </div>
@@ -4967,12 +4968,15 @@
                 ${thumbnailsSectionHtml}
             `;
 
-            // 暫時掛載至畫面外以供 html2pdf 渲染
+            // 暫時掛載至畫面頂部（避免 scrollY / 負座標偏移導致第一頁上半部出現大片空白與右側裁切）
             const wrapper = document.createElement('div');
             wrapper.style.position = 'fixed';
-            wrapper.style.left = '-10000px';
+            wrapper.style.left = '0';
             wrapper.style.top = '0';
-            wrapper.style.zIndex = '-1';
+            wrapper.style.width = '730px';
+            wrapper.style.zIndex = '-9999';
+            wrapper.style.opacity = '0';
+            wrapper.style.pointerEvents = 'none';
             wrapper.appendChild(reportContainer);
             document.body.appendChild(wrapper);
 
@@ -4984,12 +4988,20 @@
                 const fileName = `${safeAccName}_${periodTag}_Report.pdf`;
 
                 const opt = {
-                    margin: [8, 6, 8, 6],
+                    margin: [8, 8, 8, 8],
                     filename: fileName,
                     image: { type: 'jpeg', quality: 0.92 },
-                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        logging: false,
+                        scrollX: 0,
+                        scrollY: 0,
+                        windowWidth: 730,
+                        width: 730
+                    },
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['css', 'legacy'] }
+                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
                 };
 
                 await html2pdf().set(opt).from(reportContainer).save();
