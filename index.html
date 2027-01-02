@@ -4874,7 +4874,7 @@
                            </div>`;
 
                     cardsHtml += `
-                        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; position: relative; page-break-inside: avoid; break-inside: avoid;">
+                        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; position: relative;">
                             <div style="position: absolute; top: 6px; left: 6px; background: rgba(17, 24, 39, 0.85); color: #ffffff; font-size: 9.5px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px; display: flex; align-items: center; justify-content: center; z-index: 2;">
                                 ${receiptNo}
                             </div>
@@ -4907,12 +4907,11 @@
                 });
 
                 thumbnailsSectionHtml = `
-                    <div class="html2pdf__page-break" style="page-break-before: always; break-before: page;"></div>
-                    <div style="padding-top: 6px;">
-                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
+                    <div id="pdfPageTwoBlock" style="width: 794px; background: #ffffff; color: #0f2922; font-family: 'Inter', 'Noto Sans TC', sans-serif; padding: 32px 36px; box-sizing: border-box;">
+                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
                             ${escapeHTML(t('pdfThumbnailsTitle'))}
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
                             ${cardsHtml}
                         </div>
                     </div>
@@ -4922,63 +4921,71 @@
             const now = new Date();
             const generatedStamp = `${formatPrettyReportDate(getTodayLocalDateString())} at ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
+            reportContainer.style.width = '794px';
+            reportContainer.style.padding = '32px 36px';
             reportContainer.innerHTML = `
-                <!-- 頂部標題與右上角總金額 -->
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
-                    <div style="font-size: 17px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
-                        ${escapeHTML(reportTitle)}
+                <div id="pdfPageOneBlock" style="width: 100%; background: #ffffff;">
+                    <!-- 頂部標題與右上角總金額 -->
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
+                        <div style="font-size: 18px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
+                            ${escapeHTML(reportTitle)}
+                        </div>
+                        <div style="font-size: 18px; font-weight: 800; color: #062c22; white-space: nowrap;">
+                            RM${grandIntPart}.<sup style="font-size: 11px; font-weight: 800;">${grandDecPart}</sup>
+                        </div>
                     </div>
-                    <div style="font-size: 17px; font-weight: 800; color: #062c22; white-space: nowrap; padding-right: 4px;">
-                        RM${grandIntPart}.<sup style="font-size: 11px; font-weight: 800;">${grandDecPart}</sup>
+
+                    <!-- 提交人與日期範圍資訊列 -->
+                    <div style="margin-bottom: 18px; font-size: 11.5px; color: #111827;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                            <div style="width: 28px; height: 28px; border-radius: 9999px; background: #e0e7ff; display: flex; align-items: center; justify-content: center; font-size: 15px;">
+                                ${accAvatar}
+                            </div>
+                            <div>
+                                <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfFromLabel'))}</div>
+                                <div style="font-weight: 700; color: #062c22;">${escapeHTML(accName)}</div>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <div style="width: 28px; height: 28px; border-radius: 9999px; background: #f3f4f6; border: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 13px;">
+                                📅
+                            </div>
+                            <div>
+                                <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfDateRangeLabel'))}</div>
+                                <div style="font-weight: 700; color: #062c22;">${escapeHTML(dateRangeDisplay)}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 各類別消費明細表 -->
+                    ${categorySectionsHtml}
+
+                    <!-- 底部產生時間戳記 -->
+                    <div style="margin-top: 26px; padding-left: 24px; font-size: 9.5px; color: #6b7280; line-height: 1.6;">
+                        <div>${escapeHTML(generatedStamp)}</div>
+                        <div>Generated by Smart Expense Tracker</div>
                     </div>
                 </div>
-
-                <!-- 提交人與日期範圍資訊列 -->
-                <div style="margin-bottom: 18px; font-size: 11.5px; color: #111827;">
-                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #e0e7ff; display: flex; align-items: center; justify-content: center; font-size: 15px;">
-                            ${accAvatar}
-                        </div>
-                        <div>
-                            <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfFromLabel'))}</div>
-                            <div style="font-weight: 700; color: #062c22;">${escapeHTML(accName)}</div>
-                        </div>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #f3f4f6; border: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 13px;">
-                            📅
-                        </div>
-                        <div>
-                            <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfDateRangeLabel'))}</div>
-                            <div style="font-weight: 700; color: #062c22;">${escapeHTML(dateRangeDisplay)}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 各類別消費明細表 -->
-                ${categorySectionsHtml}
-
-                <!-- 底部產生時間戳記 -->
-                <div style="margin-top: 24px; padding-left: 24px; font-size: 9.5px; color: #6b7280; line-height: 1.6;">
-                    <div>${escapeHTML(generatedStamp)}</div>
-                    <div>Generated by Smart Expense Tracker</div>
-                </div>
-
-                <!-- 第二頁起：發票縮圖網格 -->
-                ${thumbnailsSectionHtml}
             `;
 
-            // 暫時掛載至畫面頂部（避免 scrollY / 負座標偏移導致第一頁上半部出現大片空白與右側裁切）
-            const wrapper = document.createElement('div');
-            wrapper.style.position = 'fixed';
-            wrapper.style.left = '0';
-            wrapper.style.top = '0';
-            wrapper.style.width = '730px';
-            wrapper.style.zIndex = '-9999';
-            wrapper.style.opacity = '0';
-            wrapper.style.pointerEvents = 'none';
-            wrapper.appendChild(reportContainer);
-            document.body.appendChild(wrapper);
+            // 暫時以正常文件流掛載在最上方（確保手機窄螢幕下 html2canvas 完整擷取 794px 寬度，不會被視窗寬度橫向裁切）
+            const overlayHost = document.createElement('div');
+            overlayHost.style.position = 'absolute';
+            overlayHost.style.left = '0';
+            overlayHost.style.top = '0';
+            overlayHost.style.width = '794px';
+            overlayHost.style.minWidth = '794px';
+            overlayHost.style.backgroundColor = '#ffffff';
+            overlayHost.style.zIndex = '-1';
+            overlayHost.appendChild(reportContainer);
+
+            let thumbContainer = null;
+            if (thumbnailsSectionHtml) {
+                thumbContainer = document.createElement('div');
+                thumbContainer.innerHTML = thumbnailsSectionHtml;
+                overlayHost.appendChild(thumbContainer);
+            }
+            document.body.appendChild(overlayHost);
 
             try {
                 const safeAccName = accName.replace(/[/\\?%*:|"<>]/g, '_');
@@ -4987,30 +4994,89 @@
                     : (filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All'));
                 const fileName = `${safeAccName}_${periodTag}_Report.pdf`;
 
-                const opt = {
-                    margin: [8, 8, 8, 8],
-                    filename: fileName,
-                    image: { type: 'jpeg', quality: 0.92 },
+                // 透過 html2pdf 取得底層 html2canvas 與 jsPDF 實例，手動等比縮放至 A4 寬度 (210mm)
+                const worker = html2pdf().set({
                     html2canvas: {
                         scale: 2,
                         useCORS: true,
                         logging: false,
+                        width: 794,
+                        windowWidth: 900,
                         scrollX: 0,
                         scrollY: 0,
-                        windowWidth: 730,
-                        width: 730
+                        x: 0,
+                        y: 0
                     },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
-                };
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                });
 
-                await html2pdf().set(opt).from(reportContainer).save();
+                const canvasPage1 = await worker.from(reportContainer).toCanvas().get('canvas');
+                const pdfDoc = await worker.toPdf().get('pdf');
+
+                // 清空 html2pdf 預設可能多建的頁面，改由我們精準控制 A4 頁面排版
+                while (pdfDoc.internal.getNumberOfPages() > 1) {
+                    pdfDoc.deletePage(pdfDoc.internal.getNumberOfPages());
+                }
+
+                const pageWidthMm = 210;
+                const pageHeightMm = 297;
+
+                // 繪製第一頁（若明細超過一頁高度則自動垂直延續至下一頁，絕不橫向切斷）
+                const img1Data = canvasPage1.toDataURL('image/jpeg', 0.94);
+                const img1HeightMm = (canvasPage1.height * pageWidthMm) / canvasPage1.width;
+                let heightLeft1 = img1HeightMm;
+                let position1 = 0;
+
+                pdfDoc.addImage(img1Data, 'JPEG', 0, position1, pageWidthMm, img1HeightMm);
+                heightLeft1 -= pageHeightMm;
+
+                while (heightLeft1 > 2) {
+                    position1 = heightLeft1 - img1HeightMm;
+                    pdfDoc.addPage();
+                    pdfDoc.addImage(img1Data, 'JPEG', 0, position1, pageWidthMm, img1HeightMm);
+                    heightLeft1 -= pageHeightMm;
+                }
+
+                // 若有發票單據附件，強制新開一頁繪製 Receipt Thumbnails
+                if (thumbContainer) {
+                    const worker2 = html2pdf().set({
+                        html2canvas: {
+                            scale: 2,
+                            useCORS: true,
+                            logging: false,
+                            width: 794,
+                            windowWidth: 900,
+                            scrollX: 0,
+                            scrollY: 0,
+                            x: 0,
+                            y: 0
+                        }
+                    });
+                    const canvasPage2 = await worker2.from(thumbContainer).toCanvas().get('canvas');
+                    const img2Data = canvasPage2.toDataURL('image/jpeg', 0.92);
+                    const img2HeightMm = (canvasPage2.height * pageWidthMm) / canvasPage2.width;
+                    let heightLeft2 = img2HeightMm;
+                    let position2 = 0;
+
+                    pdfDoc.addPage();
+                    pdfDoc.addImage(img2Data, 'JPEG', 0, position2, pageWidthMm, img2HeightMm);
+                    heightLeft2 -= pageHeightMm;
+
+                    while (heightLeft2 > 2) {
+                        position2 = heightLeft2 - img2HeightMm;
+                        pdfDoc.addPage();
+                        pdfDoc.addImage(img2Data, 'JPEG', 0, position2, pageWidthMm, img2HeightMm);
+                        heightLeft2 -= pageHeightMm;
+                    }
+                }
+
+                pdfDoc.save(fileName);
                 showToast(t('toastPdfExported', sortedTx.length), '📄');
             } catch (err) {
                 console.error('匯出 PDF 失敗:', err);
                 showToast('PDF export failed', '⚠️');
             } finally {
-                document.body.removeChild(wrapper);
+                document.body.removeChild(overlayHost);
             }
         }
 
