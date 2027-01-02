@@ -121,15 +121,6 @@
                 </div>
             </div>
 
-            <!-- 多帳號快速切換列 -->
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-3">
-                <div id="accountSwitcherBar" class="flex items-center gap-2"></div>
-                <button type="button" id="quickAddAccountBtn" class="shrink-0 text-xs bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 rounded-full font-semibold transition flex items-center gap-1 border border-dashed border-white/40 cursor-pointer">
-                    <span>＋</span>
-                    <span id="quickAddAccountText">新增成員</span>
-                </button>
-            </div>
-
             <!-- 總支出卡片與每月預算進度 -->
             <div class="bg-white/15 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5">
                 <div class="flex justify-between items-start gap-2">
@@ -726,8 +717,14 @@
                 clearAllBtn: '清空紀錄',
                 quickAddAccountText: '新增成員',
                 defaultAccountName: '我的帳本',
-                totalExpenseLabel: '本月總支出金額',
-                monthExpenseLabel: (ym) => `${ym} 月總支出`,
+                totalExpenseLabel: (ym) => {
+                    const [y, m] = String(ym || '').split('-');
+                    return (y && m) ? `${y}年${parseInt(m, 10)}月總支出金額` : '本月總支出金額';
+                },
+                monthExpenseLabel: (ym) => {
+                    const [y, m] = String(ym || '').split('-');
+                    return (y && m) ? `${y}年${parseInt(m, 10)}月總支出` : `${ym} 月總支出`;
+                },
                 toggleMonthlyHistoryText: '歷月總支出',
                 monthlyHistoryPanelTitle: '各月份總支出紀錄（點擊月份可切換檢視）',
                 noMonthlyHistory: '尚無月份紀錄',
@@ -933,7 +930,11 @@
                 clearAllBtn: 'Clear All',
                 quickAddAccountText: 'Add Member',
                 defaultAccountName: 'My Ledger',
-                totalExpenseLabel: 'Total Spent This Month',
+                totalExpenseLabel: (ym) => {
+                    const [y, m] = String(ym || '').split('-');
+                    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+                    return (y && m) ? `${months[parseInt(m, 10) - 1]} ${y} Total Spent` : 'Total Spent This Month';
+                },
                 monthExpenseLabel: (ym) => `Total Spent (${ym})`,
                 toggleMonthlyHistoryText: 'Monthly Totals',
                 monthlyHistoryPanelTitle: 'Monthly Total Spending (Click a month to view)',
@@ -1140,7 +1141,11 @@
                 clearAllBtn: 'Padam Semua',
                 quickAddAccountText: 'Tambah Ahli',
                 defaultAccountName: 'Buku Saya',
-                totalExpenseLabel: 'Jumlah Perbelanjaan Bulan Ini',
+                totalExpenseLabel: (ym) => {
+                    const [y, m] = String(ym || '').split('-');
+                    const months = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogos', 'Sep', 'Okt', 'Nov', 'Dis'];
+                    return (y && m) ? `Jumlah Perbelanjaan ${months[parseInt(m, 10) - 1]} ${y}` : 'Jumlah Perbelanjaan Bulan Ini';
+                },
                 monthExpenseLabel: (ym) => `Jumlah Bulan (${ym})`,
                 toggleMonthlyHistoryText: 'Jumlah Bulanan',
                 monthlyHistoryPanelTitle: 'Rekod Jumlah Bulanan (Klik bulan untuk lihat)',
@@ -1458,8 +1463,6 @@
         const headerMenuArrow = document.getElementById('headerMenuArrow');
         const headerMenuDriveDot = document.getElementById('headerMenuDriveDot');
 
-        const accountSwitcherBar = document.getElementById('accountSwitcherBar');
-        const quickAddAccountBtn = document.getElementById('quickAddAccountBtn');
         const manageAccountsBtn = document.getElementById('manageAccountsBtn');
         const recurringBtn = document.getElementById('recurringBtn');
         const recurringCountBadge = document.getElementById('recurringCountBadge');
@@ -2721,34 +2724,7 @@ Return pure valid JSON without markdown.`;
         // 11. 多帳號切換與管理
         // ==========================================
         function renderAccountSwitcherBar() {
-            accountSwitcherBar.innerHTML = accounts.map(acc => {
-                const isActive = acc.id === activeAccountId;
-                return `
-                    <button type="button" data-switch-acc="${acc.id}"
-                        class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                            isActive
-                                ? 'bg-white text-indigo-700 shadow-sm'
-                                : 'bg-white/15 hover:bg-white/25 text-white'
-                        }">
-                        <span>${acc.avatar || '👤'}</span>
-                        <span>${escapeHTML(getAccountDisplayName(acc))}</span>
-                    </button>
-                `;
-            }).join('');
-
-            accountSwitcherBar.querySelectorAll('[data-switch-acc]').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const targetId = btn.dataset.switchAcc;
-                    if (targetId === activeAccountId) return;
-                    activeAccountId = targetId;
-                    syncStateFromActiveAccount();
-                    processDueRecurringExpenses(true);
-                    saveData(true);
-                    updateUI();
-                    const acc = getActiveAccount();
-                    showToast(t('toastAccountSwitched', getAccountDisplayName(acc)), acc?.avatar || '👤');
-                });
-            });
+            // 外層成員快速切換列已整合進右上角「功能選單 -> 帳號管理」
         }
 
         function renderAccountsModalList() {
@@ -2823,10 +2799,6 @@ Return pure valid JSON without markdown.`;
         }
 
         manageAccountsBtn.addEventListener('click', openAccountsModal);
-        quickAddAccountBtn.addEventListener('click', () => {
-            openAccountsModal();
-            setTimeout(() => newAccountNameInput.focus(), 120);
-        });
         accountsCloseTopBtn.addEventListener('click', closeAccountsModal);
         accountsModal.addEventListener('click', (e) => {
             if (e.target === accountsModal) closeAccountsModal();
@@ -3173,7 +3145,7 @@ Return pure valid JSON without markdown.`;
 
             // 頂部看板固定顯示當下實際月份（本月）的總支出與預算進度，不隨下方圖表日期篩選變動
             const currentMonthKey = getCurrentMonthKey();
-            totalExpenseLabel.textContent = t('totalExpenseLabel');
+            totalExpenseLabel.textContent = t('totalExpenseLabel', currentMonthKey);
 
             const monthSpent = transactions
                 .filter(item => getTxDateStr(item).slice(0, 7) === currentMonthKey)
@@ -3533,7 +3505,6 @@ Return pure valid JSON without markdown.`;
             document.getElementById('monthThemeBtnText').textContent = t('monthThemeBtn');
             document.getElementById('setBudgetBtnText').textContent = t('setBudgetBtn');
             document.getElementById('clearAllBtnText').textContent = t('clearAllBtn');
-            document.getElementById('quickAddAccountText').textContent = t('quickAddAccountText');
             document.getElementById('toggleMonthlyHistoryText').textContent = t('toggleMonthlyHistoryText');
             document.getElementById('monthlyHistoryPanelTitle').textContent = t('monthlyHistoryPanelTitle');
             document.getElementById('monthlyBudgetLabel').textContent = t('monthlyBudgetLabel');
