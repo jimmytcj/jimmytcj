@@ -4907,11 +4907,11 @@
                 });
 
                 thumbnailsSectionHtml = `
-                    <div id="pdfPageTwoBlock" style="width: 794px; background: #ffffff; color: #0f2922; font-family: 'Inter', 'Noto Sans TC', sans-serif; padding: 32px 36px; box-sizing: border-box;">
+                    <div id="pdfPageTwoBlock" style="width: 720px; background: #ffffff; color: #0f2922; font-family: 'Inter', 'Noto Sans TC', sans-serif; padding: 28px 28px; box-sizing: border-box;">
                         <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
                             ${escapeHTML(t('pdfThumbnailsTitle'))}
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
                             ${cardsHtml}
                         </div>
                     </div>
@@ -4921,16 +4921,16 @@
             const now = new Date();
             const generatedStamp = `${formatPrettyReportDate(getTodayLocalDateString())} at ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-            reportContainer.style.width = '794px';
-            reportContainer.style.padding = '32px 36px';
+            reportContainer.style.width = '720px';
+            reportContainer.style.padding = '28px 28px';
             reportContainer.innerHTML = `
-                <div id="pdfPageOneBlock" style="width: 100%; background: #ffffff;">
+                <div id="pdfPageOneBlock" style="width: 100%; background: #ffffff; box-sizing: border-box;">
                     <!-- 頂部標題與右上角總金額 -->
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px;">
                         <div style="font-size: 18px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
                             ${escapeHTML(reportTitle)}
                         </div>
-                        <div style="font-size: 18px; font-weight: 800; color: #062c22; white-space: nowrap;">
+                        <div style="font-size: 18px; font-weight: 800; color: #062c22; white-space: nowrap; padding-right: 4px;">
                             RM${grandIntPart}.<sup style="font-size: 11px; font-weight: 800;">${grandDecPart}</sup>
                         </div>
                     </div>
@@ -4968,13 +4968,13 @@
                 </div>
             `;
 
-            // 暫時以正常文件流掛載在最上方（確保手機窄螢幕下 html2canvas 完整擷取 794px 寬度，不會被視窗寬度橫向裁切）
+            // 暫時以正常文件流掛載在最上方（確保手機窄螢幕下 html2canvas 完整擷取 720px 寬度，不會被視窗寬度橫向裁切）
             const overlayHost = document.createElement('div');
             overlayHost.style.position = 'absolute';
             overlayHost.style.left = '0';
             overlayHost.style.top = '0';
-            overlayHost.style.width = '794px';
-            overlayHost.style.minWidth = '794px';
+            overlayHost.style.width = '720px';
+            overlayHost.style.minWidth = '720px';
             overlayHost.style.backgroundColor = '#ffffff';
             overlayHost.style.zIndex = '-1';
             overlayHost.appendChild(reportContainer);
@@ -4982,6 +4982,7 @@
             let thumbContainer = null;
             if (thumbnailsSectionHtml) {
                 thumbContainer = document.createElement('div');
+                thumbContainer.style.width = '720px';
                 thumbContainer.innerHTML = thumbnailsSectionHtml;
                 overlayHost.appendChild(thumbContainer);
             }
@@ -4994,19 +4995,27 @@
                     : (filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All'));
                 const fileName = `${safeAccName}_${periodTag}_Report.pdf`;
 
+                const sharedCanvasOpts = {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    width: 720,
+                    windowWidth: 960,
+                    scrollX: 0,
+                    scrollY: 0,
+                    x: 0,
+                    y: 0,
+                    onclone: (clonedDoc) => {
+                        clonedDoc.documentElement.style.width = '720px';
+                        clonedDoc.body.style.width = '720px';
+                        clonedDoc.body.style.margin = '0';
+                        clonedDoc.body.style.padding = '0';
+                    }
+                };
+
                 // 透過 html2pdf 取得底層 html2canvas 與 jsPDF 實例，手動等比縮放至 A4 寬度 (210mm)
                 const worker = html2pdf().set({
-                    html2canvas: {
-                        scale: 2,
-                        useCORS: true,
-                        logging: false,
-                        width: 794,
-                        windowWidth: 900,
-                        scrollX: 0,
-                        scrollY: 0,
-                        x: 0,
-                        y: 0
-                    },
+                    html2canvas: sharedCanvasOpts,
                     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
                 });
 
@@ -5040,17 +5049,7 @@
                 // 若有發票單據附件，強制新開一頁繪製 Receipt Thumbnails
                 if (thumbContainer) {
                     const worker2 = html2pdf().set({
-                        html2canvas: {
-                            scale: 2,
-                            useCORS: true,
-                            logging: false,
-                            width: 794,
-                            windowWidth: 900,
-                            scrollX: 0,
-                            scrollY: 0,
-                            x: 0,
-                            y: 0
-                        }
+                        html2canvas: sharedCanvasOpts
                     });
                     const canvasPage2 = await worker2.from(thumbContainer).toCanvas().get('canvas');
                     const img2Data = canvasPage2.toDataURL('image/jpeg', 0.92);
