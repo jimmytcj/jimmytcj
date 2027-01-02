@@ -10,6 +10,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- 引入 SheetJS (xlsx) 用於匯出 Excel 檔案 -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- 引入 html2pdf.js 用於直接下載高畫質 PDF 報表 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <!-- 引入 Google Identity Services 用於前端安全連線 Google Drive -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- 引入 Google Fonts Inter & Noto Sans TC -->
@@ -51,51 +53,83 @@
     <!-- 頂部導航與總支出看板 -->
     <header id="headerBanner" class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-700 text-white pt-6 pb-16 px-4 sm:px-6 rounded-b-[2rem] shadow-lg transition-colors duration-500">
         <div class="max-w-3xl mx-auto">
-            <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">💰</span>
-                    <h1 id="appTitle" class="text-xl sm:text-2xl font-bold tracking-tight">我的智慧記帳本</h1>
+            <div class="flex justify-between items-center gap-2 mb-4 relative">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-2xl shrink-0">💰</span>
+                    <h1 id="appTitle" class="text-xl sm:text-2xl font-bold tracking-tight truncate">我的智慧記帳本</h1>
                 </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <!-- 三語切換器 (中文 / English / Bahasa Melayu) -->
-                    <div class="flex items-center bg-black/20 backdrop-blur-sm p-0.5 rounded-full border border-white/15" role="group" aria-label="Language Switcher">
-                        <button type="button" data-lang="zh" class="lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer">中</button>
-                        <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer">EN</button>
-                        <button type="button" data-lang="ms" class="lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer">BM</button>
+
+                <!-- 單一整合選單按鈕 (All grouped under 1 button) -->
+                <div class="relative shrink-0" id="headerMenuWrapper">
+                    <button type="button" id="headerMenuToggleBtn" class="btn-press text-xs sm:text-sm bg-white/20 hover:bg-white/30 active:bg-white/35 backdrop-blur-sm px-3.5 py-2 rounded-full border border-white/25 transition flex items-center gap-2 font-bold shadow-xs cursor-pointer">
+                        <span>⚙️</span>
+                        <span id="headerMenuBtnText">功能選單</span>
+                        <span id="headerMenuDriveDot" class="w-2 h-2 rounded-full bg-gray-300 hidden"></span>
+                        <span id="headerMenuArrow" class="text-[10px] transition-transform duration-200">▼</span>
+                    </button>
+
+                    <!-- 下拉收納面板 -->
+                    <div id="headerMenuDropdown" class="hidden absolute right-0 mt-2 w-64 sm:w-72 bg-white text-gray-800 rounded-2xl shadow-2xl border border-gray-100 p-3 z-50 origin-top-right transition-all">
+                        <!-- 語言切換 (中 / EN / BM) -->
+                        <div class="flex items-center justify-between px-2 py-1.5 mb-2 bg-gray-50 rounded-xl">
+                            <span id="menuLangLabel" class="text-xs font-bold text-gray-500">🌐 語言</span>
+                            <div class="flex items-center bg-gray-200/80 p-0.5 rounded-full" role="group" aria-label="Language Switcher">
+                                <button type="button" data-lang="zh" class="lang-btn px-2.5 py-0.5 rounded-full text-xs font-bold transition cursor-pointer">中</button>
+                                <button type="button" data-lang="en" class="lang-btn px-2.5 py-0.5 rounded-full text-xs font-bold transition cursor-pointer">EN</button>
+                                <button type="button" data-lang="ms" class="lang-btn px-2.5 py-0.5 rounded-full text-xs font-bold transition cursor-pointer">BM</button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <!-- 多帳號管理 -->
+                            <button type="button" id="manageAccountsBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center gap-2.5 cursor-pointer">
+                                <span class="text-base">👥</span>
+                                <span id="manageAccountsBtnText">帳號管理</span>
+                            </button>
+                            <!-- 週期性固定支出 -->
+                            <button type="button" id="recurringBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center justify-between cursor-pointer">
+                                <span class="flex items-center gap-2.5">
+                                    <span class="text-base">🔁</span>
+                                    <span id="recurringBtnText">固定支出</span>
+                                </span>
+                                <span id="recurringCountBadge" class="hidden bg-indigo-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">0</span>
+                            </button>
+                            <!-- 每月支出趨勢圖 -->
+                            <button type="button" id="trendModalBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center gap-2.5 cursor-pointer">
+                                <span class="text-base">📈</span>
+                                <span id="trendModalBtnText">支出趨勢</span>
+                            </button>
+                            <!-- Google Drive / AI 設定 -->
+                            <button type="button" id="driveSettingsBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center justify-between cursor-pointer">
+                                <span class="flex items-center gap-2.5">
+                                    <span class="text-base">☁️</span>
+                                    <span>Drive / AI</span>
+                                </span>
+                                <span id="driveStatusDot" class="w-2.5 h-2.5 rounded-full bg-gray-300"></span>
+                            </button>
+                            <!-- 隨月份自動變色開關 -->
+                            <button type="button" id="monthThemeBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center justify-between cursor-pointer">
+                                <span class="flex items-center gap-2.5">
+                                    <span id="monthThemeIcon" class="text-base">🎨</span>
+                                    <span id="monthThemeBtnText">月色主題</span>
+                                </span>
+                                <span id="monthThemeStateTag" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">ON</span>
+                            </button>
+                            <!-- 設定每月預算 -->
+                            <button type="button" id="setBudgetBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs sm:text-sm font-semibold text-gray-700 hover:text-indigo-700 transition flex items-center gap-2.5 cursor-pointer">
+                                <span class="text-base">🎯</span>
+                                <span id="setBudgetBtnText">設定預算</span>
+                            </button>
+                        </div>
+
+                        <div class="my-1.5 border-t border-gray-100"></div>
+
+                        <!-- 清空紀錄 -->
+                        <button type="button" id="clearAllBtn" class="w-full text-left px-3 py-2 rounded-xl hover:bg-red-50 text-xs sm:text-sm font-semibold text-red-600 transition flex items-center gap-2.5 cursor-pointer">
+                            <span class="text-base">🗑️</span>
+                            <span id="clearAllBtnText">清空紀錄</span>
+                        </button>
                     </div>
-                    <!-- 多帳號管理按鈕 -->
-                    <button id="manageAccountsBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span>👥</span>
-                        <span id="manageAccountsBtnText">帳號管理</span>
-                    </button>
-                    <!-- 週期性固定支出管理按鈕 -->
-                    <button id="recurringBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span>🔁</span>
-                        <span id="recurringBtnText">固定支出</span>
-                        <span id="recurringCountBadge" class="hidden bg-white text-indigo-700 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
-                    </button>
-                    <!-- 每月支出趨勢圖按鈕 -->
-                    <button id="trendModalBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span>📈</span>
-                        <span id="trendModalBtnText">支出趨勢</span>
-                    </button>
-                    <!-- Google Drive 雲端儲存設定按鈕 -->
-                    <button id="driveSettingsBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-gray-300"></span>
-                        <span>Drive / AI</span>
-                    </button>
-                    <!-- 隨月份自動變色開關按鈕 -->
-                    <button id="monthThemeBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span id="monthThemeIcon">🎨</span>
-                        <span id="monthThemeBtnText">月色主題</span>
-                    </button>
-                    <button id="setBudgetBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer">
-                        <span>🎯</span>
-                        <span id="setBudgetBtnText">設定預算</span>
-                    </button>
-                    <button id="clearAllBtn" class="text-xs sm:text-sm bg-white/15 hover:bg-white/25 active:bg-white/30 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 cursor-pointer">
-                        <span id="clearAllBtnText">清空紀錄</span>
-                    </button>
                 </div>
             </div>
 
@@ -302,7 +336,7 @@
             <!-- 無資料時的空狀態提示 -->
             <div id="emptyChartState" class="hidden py-10 text-center">
                 <div class="text-4xl mb-2">📊</div>
-                <p id="emptyChartText" class="text-gray-400 text-sm">目前還沒有任何消費紀錄，快在上方記一筆吧！</p>
+                <p id="emptyChartText" class="text-gray-400 text-sm">此期間還沒有任何消費紀錄，快在上方記一筆吧！</p>
             </div>
         </section>
 
@@ -313,7 +347,11 @@
                     <span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>
                     消費明細
                 </h2>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <button type="button" id="exportPdfBtn" class="btn-press text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-full shadow-sm transition flex items-center gap-1 cursor-pointer">
+                        <span>📄</span>
+                        <span id="exportPdfBtnText">匯出 PDF</span>
+                    </button>
                     <button type="button" id="exportExcelBtn" class="btn-press text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-full shadow-sm transition flex items-center gap-1 cursor-pointer">
                         <span>📥</span>
                         <span id="exportExcelBtnText">匯出 Excel</span>
@@ -735,6 +773,8 @@
             zh: {
                 appTitle: '我的智慧記帳本',
                 userAppTitle: '{0}的智慧記帳本',
+                headerMenuBtn: '功能選單',
+                menuLangLabel: '🌐 語言',
                 manageAccountsBtn: '帳號管理',
                 quickAddAccount: '新增成員',
                 accountsModalTitle: '多帳號 / 成員管理',
@@ -807,6 +847,23 @@
                 clickToFilterCategoryHint: '點擊可篩選該類別明細',
                 emptyChartText: '此期間還沒有任何消費紀錄，快在上方記一筆吧！',
                 historyTitle: '消費明細',
+                exportPdfBtn: '匯出 PDF',
+                toastPdfGenerating: '正在產生 PDF 報銷單據，請稍候...',
+                toastPdfExported: '已成功匯出 PDF 報告（共 {0} 筆）',
+                pdfReportSuffix: '報銷支出報告',
+                pdfFromLabel: '提交人',
+                pdfDateRangeLabel: '日期範圍',
+                pdfColDate: 'DATE',
+                pdfColMerchant: 'MERCHANT',
+                pdfColDesc: 'DESCRIPTION',
+                pdfColTotal: 'TOTAL',
+                pdfThumbnailsTitle: 'Receipt Thumbnails（發票單據附件）',
+                pdfCardDate: 'Date:',
+                pdfCardMerchant: 'Merchant:',
+                pdfCardTotal: 'Total:',
+                pdfCardCategory: 'Category:',
+                pdfCardComment: 'Comment:',
+                pdfFileAttachmentNote: 'PDF 電子發票附件（已附於雲端/本地紀錄）',
                 exportExcelBtn: '匯出 Excel',
                 excelSheetName: '消費明細',
                 excelColNo: 'No',
@@ -933,6 +990,8 @@
             en: {
                 appTitle: 'My Expense Tracker',
                 userAppTitle: "{0}'s Expense Tracker",
+                headerMenuBtn: 'Menu',
+                menuLangLabel: '🌐 Language',
                 manageAccountsBtn: 'Accounts',
                 quickAddAccount: 'Add Member',
                 accountsModalTitle: 'Multi-Account / Member Manager',
@@ -1005,6 +1064,23 @@
                 clickToFilterCategoryHint: 'Click to filter transactions',
                 emptyChartText: 'No expenses recorded for this period yet!',
                 historyTitle: 'Transaction History',
+                exportPdfBtn: 'Export PDF',
+                toastPdfGenerating: 'Generating PDF expense report...',
+                toastPdfExported: 'Exported {0} records to PDF',
+                pdfReportSuffix: 'Expense Report',
+                pdfFromLabel: 'From',
+                pdfDateRangeLabel: 'Date',
+                pdfColDate: 'DATE',
+                pdfColMerchant: 'MERCHANT',
+                pdfColDesc: 'DESCRIPTION',
+                pdfColTotal: 'TOTAL',
+                pdfThumbnailsTitle: 'Receipt Thumbnails',
+                pdfCardDate: 'Date:',
+                pdfCardMerchant: 'Merchant:',
+                pdfCardTotal: 'Total:',
+                pdfCardCategory: 'Category:',
+                pdfCardComment: 'Comment:',
+                pdfFileAttachmentNote: 'PDF E-Receipt Attachment',
                 exportExcelBtn: 'Export Excel',
                 excelSheetName: 'Transactions',
                 excelColNo: 'No',
@@ -1131,6 +1207,8 @@
             ms: {
                 appTitle: 'Buku Perbelanjaan Saya',
                 userAppTitle: 'Buku Perbelanjaan {0}',
+                headerMenuBtn: 'Menu',
+                menuLangLabel: '🌐 Bahasa',
                 manageAccountsBtn: 'Akaun',
                 quickAddAccount: 'Tambah Ahli',
                 accountsModalTitle: 'Pengurusan Akaun / Ahli',
@@ -1203,6 +1281,23 @@
                 clickToFilterCategoryHint: 'Klik untuk tapis transaksi',
                 emptyChartText: 'Tiada rekod perbelanjaan untuk tempoh ini!',
                 historyTitle: 'Sejarah Transaksi',
+                exportPdfBtn: 'Eksport PDF',
+                toastPdfGenerating: 'Menjana laporan PDF...',
+                toastPdfExported: 'Berjaya eksport {0} rekod ke PDF',
+                pdfReportSuffix: 'Laporan Perbelanjaan',
+                pdfFromLabel: 'Daripada',
+                pdfDateRangeLabel: 'Tarikh',
+                pdfColDate: 'DATE',
+                pdfColMerchant: 'MERCHANT',
+                pdfColDesc: 'DESCRIPTION',
+                pdfColTotal: 'TOTAL',
+                pdfThumbnailsTitle: 'Receipt Thumbnails (Lampiran Resit)',
+                pdfCardDate: 'Date:',
+                pdfCardMerchant: 'Merchant:',
+                pdfCardTotal: 'Total:',
+                pdfCardCategory: 'Category:',
+                pdfCardComment: 'Comment:',
+                pdfFileAttachmentNote: 'Lampiran E-Resit PDF',
                 exportExcelBtn: 'Eksport Excel',
                 excelSheetName: 'Transaksi',
                 excelColNo: 'No',
@@ -1416,8 +1511,14 @@
         const STORAGE_KEY_DRIVE_CFG = 'smart_expense_tracker_drive_cfg_v1';
         const STORAGE_KEY_GEMINI_KEY = 'smart_expense_tracker_gemini_key_v1';
         const headerBanner = document.getElementById('headerBanner');
+        const headerMenuWrapper = document.getElementById('headerMenuWrapper');
+        const headerMenuToggleBtn = document.getElementById('headerMenuToggleBtn');
+        const headerMenuDropdown = document.getElementById('headerMenuDropdown');
+        const headerMenuArrow = document.getElementById('headerMenuArrow');
+        const headerMenuDriveDot = document.getElementById('headerMenuDriveDot');
         const monthThemeBtn = document.getElementById('monthThemeBtn');
         const monthThemeBtnText = document.getElementById('monthThemeBtnText');
+        const monthThemeStateTag = document.getElementById('monthThemeStateTag');
         const langBtns = document.querySelectorAll('.lang-btn');
         const periodBtns = document.querySelectorAll('.period-btn');
         const accountSwitcherBar = document.getElementById('accountSwitcherBar');
@@ -1459,6 +1560,7 @@
         const setBudgetBtn = document.getElementById('setBudgetBtn');
         const budgetValueTrigger = document.getElementById('budgetValueTrigger');
         const transactionList = document.getElementById('transactionList');
+        const exportPdfBtn = document.getElementById('exportPdfBtn');
         const exportExcelBtn = document.getElementById('exportExcelBtn');
         const recordCountBadge = document.getElementById('recordCountBadge');
         const searchTxInput = document.getElementById('searchTxInput');
@@ -1913,7 +2015,10 @@
         function updateDriveStatusUI() {
             const connected = isGoogleDriveConnected();
             if (driveStatusDot) {
-                driveStatusDot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-gray-300'}`;
+                driveStatusDot.className = `w-2.5 h-2.5 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-gray-300'}`;
+            }
+            if (headerMenuDriveDot) {
+                headerMenuDriveDot.className = `w-2 h-2 rounded-full bg-emerald-400 ${connected ? '' : 'hidden'}`;
             }
             if (driveModalStatusDot) {
                 driveModalStatusDot.className = `w-2.5 h-2.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-gray-400'}`;
@@ -2856,12 +2961,17 @@
 
             langBtns.forEach(btn => {
                 const isActive = btn.dataset.lang === currentLang;
-                btn.className = `lang-btn px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                btn.className = `lang-btn px-2.5 py-0.5 rounded-full text-xs font-bold transition cursor-pointer ${
                     isActive
-                        ? 'bg-white text-indigo-700 shadow-xs'
-                        : 'text-white/80 hover:text-white'
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-900'
                 }`;
             });
+
+            const headerMenuBtnTextEl = document.getElementById('headerMenuBtnText');
+            if (headerMenuBtnTextEl) headerMenuBtnTextEl.textContent = t('headerMenuBtn');
+            const menuLangLabelEl = document.getElementById('menuLangLabel');
+            if (menuLangLabelEl) menuLangLabelEl.textContent = t('menuLangLabel');
 
             const activeAcc = getActiveAccount();
             const activeAccName = activeAcc ? getAccountDisplayName(activeAcc) : '';
@@ -2947,6 +3057,8 @@
             document.getElementById('emptyChartText').textContent = t('emptyChartText');
 
             document.getElementById('historyTitle').innerHTML = `<span class="w-2 h-5 bg-emerald-500 rounded-full inline-block"></span>${t('historyTitle')}`;
+            const exportPdfBtnTextEl = document.getElementById('exportPdfBtnText');
+            if (exportPdfBtnTextEl) exportPdfBtnTextEl.textContent = t('exportPdfBtn');
             document.getElementById('exportExcelBtnText').textContent = t('exportExcelBtn');
             if (searchTxInput) searchTxInput.placeholder = t('searchPlaceholder');
             renderSearchCategoryOptions();
@@ -3776,13 +3888,13 @@
                 ? targetBudgetMonth.slice(5, 7)
                 : getCurrentMonthKey().slice(5, 7);
             const activeMonthTheme = MONTHLY_COLOR_THEMES[monthNumStr] || MONTHLY_COLOR_THEMES['12'];
-
-            if (monthThemeBtn) {
-                monthThemeBtn.className = `text-xs sm:text-sm ${
+            if (monthThemeBtn && monthThemeStateTag) {
+                monthThemeStateTag.textContent = monthThemeEnabled ? 'ON' : 'OFF';
+                monthThemeStateTag.className = `text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
                     monthThemeEnabled
-                        ? 'bg-white/25 ring-1 ring-white/50'
-                        : 'bg-white/15 opacity-75'
-                } hover:bg-white/30 active:bg-white/35 backdrop-blur-sm px-2.5 sm:px-3 py-1.5 rounded-full transition flex items-center gap-1 font-medium cursor-pointer`;
+                        ? 'bg-indigo-100 text-indigo-700'
+                        : 'bg-gray-200 text-gray-500'
+                }`;
             }
 
             if (currentMonthTotal > monthlyBudget) {
@@ -4584,6 +4696,317 @@
         exportExcelBtn.addEventListener('click', exportTransactionsToExcel);
 
         // ==========================================
+        // 11.5 匯出專業 PDF 報銷單據報告 (分類明細表 + Receipt Thumbnails 附件網格)
+        // ==========================================
+        function formatPrettyReportDate(yyyyMmDd) {
+            if (!yyyyMmDd || !/^\d{4}-\d{2}-\d{2}$/.test(yyyyMmDd)) return yyyyMmDd || '';
+            const [y, m, d] = yyyyMmDd.split('-').map(Number);
+            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${monthsShort[m - 1]} ${d}, ${y}`;
+        }
+
+        function formatPrettyMonthTitle(yyyyMm) {
+            if (!yyyyMm || !/^\d{4}-\d{2}$/.test(yyyyMm)) return yyyyMm || '';
+            const [y, m] = yyyyMm.split('-').map(Number);
+            const monthsFull = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            return `${monthsFull[m - 1]} ${y}`;
+        }
+
+        async function exportTransactionsToPdf() {
+            const filteredTx = getSearchedAndFilteredTransactions();
+            if (!filteredTx || filteredTx.length === 0) {
+                showToast(t('toastNoDataToExport'), '⚠️');
+                return;
+            }
+
+            if (typeof html2pdf === 'undefined') {
+                showToast('PDF library not loaded', '⚠️');
+                return;
+            }
+
+            showToast(t('toastPdfGenerating'), '📄');
+
+            // 依日期升序排列（與參考報銷表順序一致）
+            const sortedTx = [...filteredTx].sort((a, b) => {
+                const dateCmp = getTxDateStr(a).localeCompare(getTxDateStr(b));
+                if (dateCmp !== 0) return dateCmp;
+                return (a.timestamp || 0) - (b.timestamp || 0);
+            });
+
+            // 為所有附有發票相片或單據的項目分配連續編號 (1, 2, 3...)
+            const receiptItems = [];
+            const txReceiptIndexMap = new Map();
+            sortedTx.forEach(item => {
+                if (item.receiptImage || item.driveFileUrl) {
+                    const receiptNo = receiptItems.length + 1;
+                    txReceiptIndexMap.set(item.id, receiptNo);
+                    receiptItems.push({ receiptNo, item });
+                }
+            });
+
+            // 計算總額與整數/小數拆解（呈現 RM1,305.87 上標小數風格）
+            const grandTotal = sortedTx.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+            const formattedGrand = formatAmount(grandTotal); // e.g. "1,305.87"
+            const [grandIntPart, grandDecPart] = formattedGrand.split('.');
+
+            // 計算起訖日期與標題
+            const firstDate = getTxDateStr(sortedTx[0]);
+            const lastDate = getTxDateStr(sortedTx[sortedTx.length - 1]);
+            const firstYm = firstDate.slice(0, 7);
+            const lastYm = lastDate.slice(0, 7);
+
+            const activeAcc = getActiveAccount();
+            const accName = activeAcc ? getAccountDisplayName(activeAcc) : t('defaultAccountName');
+            const accAvatar = (activeAcc && activeAcc.avatar) ? activeAcc.avatar : '👤';
+
+            const reportTitle = (firstYm === lastYm)
+                ? `${formatPrettyMonthTitle(firstYm)} ${t('pdfReportSuffix')}`
+                : `${formatPrettyMonthTitle(firstYm)} - ${formatPrettyMonthTitle(lastYm)} ${t('pdfReportSuffix')}`;
+
+            const dateRangeDisplay = (firstDate === lastDate)
+                ? formatPrettyReportDate(firstDate)
+                : `${formatPrettyReportDate(firstDate)} to ${formatPrettyReportDate(lastDate)}`;
+
+            // 依類別分組
+            const groupsMap = new Map();
+            sortedTx.forEach(item => {
+                const catId = item.categoryId || 'other';
+                if (!groupsMap.has(catId)) {
+                    groupsMap.set(catId, {
+                        catId,
+                        catName: getCategoryName(catId),
+                        items: [],
+                        subtotal: 0
+                    });
+                }
+                const g = groupsMap.get(catId);
+                g.items.push(item);
+                g.subtotal += Number(item.amount) || 0;
+            });
+
+            // 建立離屏列印容器
+            const reportContainer = document.createElement('div');
+            reportContainer.style.width = '794px'; // A4 寬度 (96 DPI)
+            reportContainer.style.backgroundColor = '#ffffff';
+            reportContainer.style.color = '#0f2922';
+            reportContainer.style.fontFamily = "'Inter', 'Noto Sans TC', sans-serif";
+            reportContainer.style.padding = '36px 40px';
+            reportContainer.style.boxSizing = 'border-box';
+
+            // 產生分類明細表格 HTML
+            let categorySectionsHtml = '';
+            groupsMap.forEach(group => {
+                let rowsHtml = '';
+                group.items.forEach(item => {
+                    const recNo = txReceiptIndexMap.get(item.id);
+                    const merchant = escapeHTML(getTransactionCompany(item) || '-');
+                    const desc = escapeHTML(getTransactionNote(item) || '');
+                    const prettyDate = escapeHTML(formatPrettyReportDate(getTxDateStr(item)));
+                    const amtStr = `RM${formatAmount(item.amount)}`;
+
+                    const receiptBadgeHtml = recNo
+                        ? `<span style="display:inline-flex;align-items:center;gap:2px;color:#374151;font-weight:700;font-size:10px;margin-right:6px;">
+                               <span style="display:inline-block;border:1px solid #6b7280;border-radius:2px;padding:0 3px;line-height:13px;font-size:9px;">📄</span>
+                               <sup style="font-size:8px;font-weight:800;color:#111827;">${recNo}</sup>
+                           </span>`
+                        : `<span style="display:inline-block;width:24px;"></span>`;
+
+                    rowsHtml += `
+                        <tr style="border-bottom: 1px solid #e5e7eb;">
+                            <td style="padding: 9px 6px; width: 22px; color: #9ca3af; font-size: 11px;">🧾</td>
+                            <td style="padding: 9px 6px; width: 110px; font-size: 11.5px; color: #1f2937; white-space: nowrap;">${prettyDate}</td>
+                            <td style="padding: 9px 8px; width: 210px; font-size: 11.5px; color: #111827; font-weight: 500;">${merchant}</td>
+                            <td style="padding: 9px 8px; font-size: 11.5px; color: #374151;">
+                                <div style="display:flex;align-items:center;">
+                                    ${receiptBadgeHtml}
+                                    <span>${desc}</span>
+                                </div>
+                            </td>
+                            <td style="padding: 9px 4px; width: 95px; text-align: right; font-size: 11.5px; color: #111827; font-weight: 500; white-space: nowrap;">${amtStr}</td>
+                        </tr>
+                    `;
+                });
+
+                categorySectionsHtml += `
+                    <div style="margin-top: 22px; page-break-inside: avoid;">
+                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 8px;">
+                            ${escapeHTML(group.catName)} - RM${formatAmount(group.subtotal)}
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                            <thead>
+                                <tr style="border-bottom: 1.5px solid #d1d5db; text-align: left; font-size: 9.5px; font-weight: 700; color: #374151; letter-spacing: 0.04em;">
+                                    <th style="padding: 5px 6px; width: 22px;"></th>
+                                    <th style="padding: 5px 6px; width: 110px;">${escapeHTML(t('pdfColDate'))}</th>
+                                    <th style="padding: 5px 8px; width: 210px;">${escapeHTML(t('pdfColMerchant'))}</th>
+                                    <th style="padding: 5px 8px;">${escapeHTML(t('pdfColDesc'))}</th>
+                                    <th style="padding: 5px 4px; width: 95px; text-align: right;">${escapeHTML(t('pdfColTotal'))}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${rowsHtml}
+                            </tbody>
+                        </table>
+                        <div style="text-align: right; font-size: 12px; font-weight: 800; color: #062c22; padding-top: 8px; padding-right: 4px;">
+                            RM${formatAmount(group.subtotal)}
+                        </div>
+                    </div>
+                `;
+            });
+
+            // 產生第二頁 Receipt Thumbnails 4 欄網格卡片 HTML
+            let thumbnailsSectionHtml = '';
+            if (receiptItems.length > 0) {
+                let cardsHtml = '';
+                receiptItems.forEach(({ receiptNo, item }) => {
+                    const isPdfAttachment = item.receiptType === 'pdf' || (item.receiptImage && item.receiptImage.startsWith('data:application/pdf'));
+                    const hasImg = Boolean(item.receiptImage && !isPdfAttachment);
+                    const prettyDate = escapeHTML(formatPrettyReportDate(getTxDateStr(item)));
+                    const merchant = escapeHTML(getTransactionCompany(item) || '-');
+                    const totalStr = `RM${formatAmount(item.amount)}`;
+                    const catName = escapeHTML(getCategoryName(item.categoryId));
+                    const comment = escapeHTML(getTransactionNote(item) || '');
+
+                    const mediaPreviewHtml = hasImg
+                        ? `<img src="${item.receiptImage}" style="width: 100%; height: 185px; object-fit: cover; display: block; background: #111827;" />`
+                        : `<div style="width: 100%; height: 185px; background: #f3f4f6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; text-align: center; color: #4b5563;">
+                               <div style="font-size: 30px; margin-bottom: 6px;">${isPdfAttachment ? '📄' : '☁️'}</div>
+                               <div style="font-size: 10px; font-weight: 700; color: #1f2937;">${escapeHTML(t('pdfFileAttachmentNote'))}</div>
+                           </div>`;
+
+                    cardsHtml += `
+                        <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #ffffff; position: relative; page-break-inside: avoid; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                            <div style="position: absolute; top: 6px; left: 6px; background: rgba(17, 24, 39, 0.85); color: #ffffff; font-size: 9.5px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 4px; display: flex; align-items: center; justify-content: center; z-index: 2;">
+                                ${receiptNo}
+                            </div>
+                            ${mediaPreviewHtml}
+                            <div style="padding: 8px 9px; font-size: 9.5px; line-height: 1.45; color: #374151; border-top: 1px solid #f3f4f6;">
+                                <div style="display: flex; gap: 4px;">
+                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardDate'))}</span>
+                                    <span style="color: #111827; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${prettyDate}</span>
+                                </div>
+                                <div style="display: flex; gap: 4px;">
+                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardMerchant'))}</span>
+                                    <span style="color: #111827; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${merchant}</span>
+                                </div>
+                                <div style="display: flex; gap: 4px;">
+                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardTotal'))}</span>
+                                    <span style="color: #111827; font-weight: 700;">${totalStr}</span>
+                                </div>
+                                <div style="display: flex; gap: 4px;">
+                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardCategory'))}</span>
+                                    <span style="color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${catName}</span>
+                                </div>
+                                ${comment ? `
+                                <div style="display: flex; gap: 4px;">
+                                    <span style="color: #6b7280; width: 52px; shrink: 0;">${escapeHTML(t('pdfCardComment'))}</span>
+                                    <span style="color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${comment}</span>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                thumbnailsSectionHtml = `
+                    <div style="page-break-before: always; padding-top: 8px;">
+                        <div style="font-size: 13px; font-weight: 700; color: #062c22; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
+                            ${escapeHTML(t('pdfThumbnailsTitle'))}
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const now = new Date();
+            const generatedStamp = `${formatPrettyReportDate(getTodayLocalDateString())} at ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            reportContainer.innerHTML = `
+                <!-- 頂部標題與右上角總金額 -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px;">
+                    <div style="font-size: 18px; font-weight: 800; color: #062c22; letter-spacing: -0.01em;">
+                        ${escapeHTML(reportTitle)}
+                    </div>
+                    <div style="font-size: 18px; font-weight: 800; color: #062c22; white-space: nowrap;">
+                        RM${grandIntPart}.<sup style="font-size: 11px; font-weight: 800;">${grandDecPart}</sup>
+                    </div>
+                </div>
+
+                <!-- 提交人與日期範圍資訊列 -->
+                <div style="margin-bottom: 22px; font-size: 11.5px; color: #111827;">
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #e0e7ff; display: flex; align-items: center; justify-content: center; font-size: 15px;">
+                            ${accAvatar}
+                        </div>
+                        <div>
+                            <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfFromLabel'))}</div>
+                            <div style="font-weight: 700; color: #062c22;">${escapeHTML(accName)}</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="width: 28px; height: 28px; border-radius: 9999px; background: #f3f4f6; border: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: center; font-size: 13px;">
+                            📅
+                        </div>
+                        <div>
+                            <div style="font-size: 9.5px; color: #6b7280; font-weight: 600;">${escapeHTML(t('pdfDateRangeLabel'))}</div>
+                            <div style="font-weight: 700; color: #062c22;">${escapeHTML(dateRangeDisplay)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 各類別消費明細表 -->
+                ${categorySectionsHtml}
+
+                <!-- 底部產生時間戳記 -->
+                <div style="margin-top: 28px; padding-left: 28px; font-size: 9.5px; color: #6b7280; line-height: 1.6;">
+                    <div>${escapeHTML(generatedStamp)}</div>
+                    <div>Generated by Smart Expense Tracker</div>
+                </div>
+
+                <!-- 第二頁起：發票縮圖網格 -->
+                ${thumbnailsSectionHtml}
+            `;
+
+            // 暫時掛載至畫面外以供 html2pdf 渲染
+            const wrapper = document.createElement('div');
+            wrapper.style.position = 'fixed';
+            wrapper.style.left = '-10000px';
+            wrapper.style.top = '0';
+            wrapper.style.zIndex = '-1';
+            wrapper.appendChild(reportContainer);
+            document.body.appendChild(wrapper);
+
+            try {
+                const safeAccName = accName.replace(/[/\\?%*:|"<>]/g, '_');
+                const periodTag = filterMode === 'day'
+                    ? selectedDayKey
+                    : (filterMode === 'month' ? selectedMonthKey : (filterMode === 'year' ? selectedYearKey : 'All'));
+                const fileName = `${safeAccName}_${periodTag}_Report.pdf`;
+
+                const opt = {
+                    margin: [8, 6, 8, 6],
+                    filename: fileName,
+                    image: { type: 'jpeg', quality: 0.92 },
+                    html2canvas: { scale: 2, useCORS: true, logging: false },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: ['css', 'legacy'] }
+                };
+
+                await html2pdf().set(opt).from(reportContainer).save();
+                showToast(t('toastPdfExported', sortedTx.length), '📄');
+            } catch (err) {
+                console.error('匯出 PDF 失敗:', err);
+                showToast('PDF export failed', '⚠️');
+            } finally {
+                document.body.removeChild(wrapper);
+            }
+        }
+
+        if (exportPdfBtn) {
+            exportPdfBtn.addEventListener('click', exportTransactionsToPdf);
+        }
+
+        // ==========================================
         // 12. 發票相片 / PDF 大圖預覽對話框
         // ==========================================
         function openReceiptPreview(item, catName) {
@@ -4827,6 +5250,35 @@
         // ==========================================
         // 15. 啟動應用程式
         // ==========================================
+        function closeHeaderMenuDropdown() {
+            if (!headerMenuDropdown) return;
+            headerMenuDropdown.classList.add('hidden');
+            if (headerMenuArrow) headerMenuArrow.style.transform = 'rotate(0deg)';
+        }
+
+        if (headerMenuToggleBtn && headerMenuDropdown) {
+            headerMenuToggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isHidden = headerMenuDropdown.classList.toggle('hidden');
+                if (headerMenuArrow) {
+                    headerMenuArrow.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+                }
+            });
+
+            headerMenuDropdown.addEventListener('click', (e) => {
+                // 點擊功能項目後自動收起選單（切換語言或月色主題時保留開啟方便連續調整）
+                if (!e.target.closest('.lang-btn') && !e.target.closest('#monthThemeBtn')) {
+                    closeHeaderMenuDropdown();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (headerMenuWrapper && !headerMenuWrapper.contains(e.target)) {
+                    closeHeaderMenuDropdown();
+                }
+            });
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             dateInput.value = getTodayLocalDateString();
             recNextDateInput.value = getTodayLocalDateString();
