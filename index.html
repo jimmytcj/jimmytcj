@@ -10,8 +10,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- 引入 SheetJS (xlsx) 用於匯出 Excel 檔案 -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <!-- 引入 html2pdf.js 用於直接下載高畫質 PDF 報表 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- 引入獨立版 jsPDF 用於高精度向量匯出 PDF 報表 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <!-- 引入 Google Identity Services 用於前端安全連線 Google Drive -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- 引入 Google Fonts Inter & Noto Sans TC -->
@@ -4719,7 +4719,21 @@
                 return;
             }
 
-            const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+            let JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+            if (!JsPDFCtor) {
+                try {
+                    await new Promise((resolve, reject) => {
+                        const s = document.createElement('script');
+                        s.src = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js';
+                        s.onload = resolve;
+                        s.onerror = reject;
+                        document.head.appendChild(s);
+                    });
+                    JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+                } catch (loadErr) {
+                    console.error('動態載入 jsPDF 失敗:', loadErr);
+                }
+            }
             if (!JsPDFCtor) {
                 showToast('PDF library not loaded', '⚠️');
                 return;
